@@ -132,11 +132,41 @@ Your case folders stay in `~/.coldcase` until you delete them.
 A self-hosted web app for searching and browsing your cases, on your own machine,
 with accounts for the people you share it with.
 
-<img width="830" alt="The dashboard: search and filters on the left, and a list of cases with the culprit blacked out" src="./.github/screenshots/dashboard.png">
+<div align="center">
+  <table>
+    <tr>
+      <td colspan="2">
+        <img width="2560" height="1600" alt="The case list, with search and filters on the left and culprits blacked out" src="./.github/screenshots/dashboard.png">
+        <br><sub><b>Cases.</b> Search and filter every project. Culprits stay blacked out until you close the case.</sub>
+      </td>
+    </tr>
+    <tr>
+      <td width="50%" valign="top">
+        <img width="2560" height="1600" alt="A case file in a manila folder, with the report, failing tests, suspects and a blacked-out culprit" src="./.github/screenshots/dashboard-case.png">
+        <br><sub><b>Case file.</b> The report, failing tests and suspects. Closed cases show the original fix.</sub>
+      </td>
+      <td width="50%" valign="top">
+        <img width="2560" height="1600" alt="The admin page, with a list of accounts and a form to add one" src="./.github/screenshots/dashboard-accounts.png">
+        <br><sub><b>Accounts.</b> Admins add people and choose what each one sees.</sub>
+      </td>
+    </tr>
+    <tr>
+      <td width="50%" valign="top">
+        <img width="2560" height="1600" alt="The GitHub page, with repositories to add and the commands to scan one" src="./.github/screenshots/dashboard-github.png">
+        <br><sub><b>GitHub.</b> Browse your repositories and add them.</sub>
+      </td>
+      <td width="50%" valign="top">
+        <img width="2560" height="1600" alt="The login page, drawn as a closed folder marked Confidential" src="./.github/screenshots/dashboard-login.png">
+        <br><sub><b>Login.</b> Everything is behind an account.</sub>
+      </td>
+    </tr>
+  </table>
+</div>
+<div align="center">
+  <sub>Cases are from <a href="https://github.com/pallets/click">Click</a>. The people and repositories are examples.</sub>
+</div>
 
-Each case opens as a file. The culprit stays blacked out until you close the case.
-
-<img width="830" alt="A case file in a manila folder, with the report, failing tests, suspects and a blacked-out culprit" src="./.github/screenshots/dashboard-case.png">
+### Install the dashboard
 
 Install it as a background app that starts when you log in:
 
