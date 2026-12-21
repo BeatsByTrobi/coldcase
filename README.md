@@ -1,80 +1,109 @@
-# 🔎 Coldcase
+<div align="center">
 
-[![Tests](https://github.com/BeatsByTrobi/coldcase/actions/workflows/tests.yml/badge.svg)](https://github.com/BeatsByTrobi/coldcase/actions/workflows/tests.yml)
-[![Latest release](https://img.shields.io/github/v/release/BeatsByTrobi/coldcase)](https://github.com/BeatsByTrobi/coldcase/releases/latest)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+<img src="./.github/readme-icon.svg" alt="" width="60" height="60">
 
-**Solve your codebase's old bugs as detective cases.**
+<h1>Coldcase</h1>
 
-Every project has a pile of bugs that somebody already tracked down and fixed.
-Coldcase digs them out of your git history, puts the code back to just before the
-fix, and hands you the case. You get a failing test, a list of suspects and a clock.
+<p align="center">
+  <a href="https://github.com/BeatsByTrobi/coldcase/releases">Changelog</a>
+  ·
+  <a href="#quick-start">Docs</a>
+  ·
+  <a href="#troubleshooting">FAQ</a>
+</p>
 
-Use it to:
+[![Tests](https://img.shields.io/github/actions/workflow/status/BeatsByTrobi/coldcase/tests.yml?style=flat-square&label=tests)](https://github.com/BeatsByTrobi/coldcase/actions/workflows/tests.yml)
+[![Release](https://img.shields.io/github/v/release/BeatsByTrobi/coldcase?style=flat-square&label=release)](https://github.com/BeatsByTrobi/coldcase/releases/latest)
+[![License](https://img.shields.io/github/license/BeatsByTrobi/coldcase?style=flat-square&label=license)](./LICENSE)
+[![Downloads](https://img.shields.io/github/downloads/BeatsByTrobi/coldcase/total?style=flat-square&label=downloads&color=blue)](https://github.com/BeatsByTrobi/coldcase/releases)
 
-- **Learn a new codebase** by seeing how it really breaks
-- **Practise debugging** on real code instead of toy exercises
-- **Challenge your team** to beat the person who fixed it first
+### A detective game made from your own bugs
 
-[Install](#install) • [Quick start](#quick-start) • [Commands](#commands) •
-[Scoring](#scoring) • [Troubleshooting](#troubleshooting) • [Contributing](#contributing)
+Coldcase digs old bug fixes out of your git history, puts the code back to how it
+was, and asks you to solve the case. All in your **own** terminal and editor.
 
-## Features
+</div>
 
-- **Real bugs** from your own project's history, each one checked to be solvable
-- **Case files** with a bug report, failing tests, suspects and a difficulty rating
-- **Three hints**, from the file down to the original commit message
-- **Automatic judging** that you can't cheat by editing the tests
-- **Scores and ranks**, from Rookie to Legend
-- **Colourful terminal output** that turns plain when piped
+<div align="center">
+  <table>
+    <tr>
+      <td colspan="2">
+        <img width="1660" height="1030" alt="A case file with the bug report, failing tests, suspect files and difficulty" src="./.github/screenshots/case-file.png">
+      </td>
+    </tr>
+    <tr>
+      <td width="50%">
+        <img width="1660" height="1030" alt="The Coldcase home screen with its logo and commands" src="./.github/screenshots/home.png">
+      </td>
+      <td width="50%">
+        <img width="1660" height="1030" alt="A closed case worth 80 points, above the list of case files and the player's rank" src="./.github/screenshots/case-closed.png">
+      </td>
+    </tr>
+  </table>
+</div>
+<div align="center">
+  <sub>Real output from scanning <a href="https://github.com/pallets/click">Click</a>.</sub>
+</div>
 
-## A case from start to finish
+> [!IMPORTANT]
+> **Only scan projects you trust.**
+>
+> Scanning runs the project's old code and tests on your computer, without a
+> security sandbox.
 
-This is a real bug from [Click](https://github.com/pallets/click).
+## Installation
 
-**1. Scan a project for old bugs**
+The installer adds a `coldcase` command that works in any folder. If git or Python
+is missing, it installs them too, and may ask for permission or your password.
 
-<img src="docs/scan.png" width="690" alt="The coldcase home screen, and a scan that finds four cases in Click">
-
-**2. Open a case** and start digging in your own editor
-
-<img src="docs/open.png" width="830" alt="A case file with the bug report, the failing tests, four suspect files and the difficulty">
-
-**3. Get hints if you're stuck, then close the case**
-
-<img src="docs/solve.png" width="830" alt="A hint, a failed attempt, and then a closed case worth 80 points">
-
-## Install
-
-**Linux and macOS**
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/BeatsByTrobi/coldcase/main/install.sh | sh
-```
-
-**Windows (PowerShell)**
+### Windows
 
 ```powershell
 irm https://raw.githubusercontent.com/BeatsByTrobi/coldcase/main/install.ps1 | iex
 ```
 
-This adds a `coldcase` command that works in any folder. It also installs git and
-Python if you don't have them, using `winget` on Windows and your system's package
-manager on Linux and macOS. You may be asked for permission or your password.
+Missing programs are installed with `winget`, which comes with Windows 10 and 11.
+
+### Linux
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/BeatsByTrobi/coldcase/main/install.sh | sh
+```
+
+Missing programs are installed with your distribution's package manager.
+
+### macOS
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/BeatsByTrobi/coldcase/main/install.sh | sh
+```
+
+Missing programs are installed with [Homebrew](https://brew.sh/) if you have it.
+Otherwise Apple's developer tools installer opens; run the line again when it's done.
 
 If your terminal can't find `coldcase`, open a new one. To update, run the same line
-again.
+again. Don't use `pip install coldcase`: that name on PyPI belongs to another project.
 
-> [!NOTE]
-> Don't use `pip install coldcase`. That name on PyPI belongs to another project.
+<details>
+<summary>Uninstall</summary>
 
-**Works on** Linux, macOS and Windows with Python 3.9 or newer.
+Linux and macOS (if you installed as root, it's in `/usr/local/bin`):
+
+```sh
+rm ~/.local/bin/coldcase
+```
+
+Windows:
+
+```powershell
+Remove-Item -Recurse "$env:LOCALAPPDATA\Programs\coldcase"
+```
+
+Your case folders stay in `~/.coldcase` until you delete them.
+
+</details>
 
 ## Quick start
-
-> [!WARNING]
-> Only scan projects you trust. Scanning runs the project's old code and tests on
-> your computer, without a security sandbox.
 
 1. Go to a Python project that uses pytest, and activate its virtual environment.
    The project's dependencies and pytest need to be installed there.
@@ -183,25 +212,13 @@ you pipe the output somewhere.
 - Projects with compiled extensions or generated code may not work.
 - Difficulty is a rough guess based on the size of the fix.
 
-## Uninstall
+## Community
 
-Linux and macOS (if you installed as root, it's in `/usr/local/bin`):
-
-```bash
-rm ~/.local/bin/coldcase
-```
-
-Windows:
-
-```powershell
-Remove-Item -Recurse "$env:LOCALAPPDATA\Programs\coldcase"
-```
-
-Your case folders stay in `~/.coldcase` until you delete them.
+Found a bug or have an idea? [Open an issue](https://github.com/BeatsByTrobi/coldcase/issues).
 
 ## Contributing
 
-Bug reports and pull requests are welcome. Coldcase is plain Python with no runtime
+Pull requests are welcome. Coldcase is plain Python with no runtime
 dependencies. To work on it:
 
 ```bash
@@ -223,6 +240,10 @@ the tests, builds the files and publishes the release.
 
 </details>
 
+## Credits
+
+Coldcase stands on [git](https://git-scm.com/) and [pytest](https://pytest.org/).
+
 ## License
 
-[MIT](LICENSE)
+Coldcase is free software, released under the [MIT License](LICENSE).
