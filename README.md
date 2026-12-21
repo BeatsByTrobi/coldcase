@@ -112,7 +112,8 @@ pip install -e '.[dev]'
 pytest
 ```
 
-To release, change `__version__` in `src/coldcase/__init__.py`, then push a
-matching tag such as `v0.2.0`. GitHub builds and publishes the files.
+To release, change `__version__` in `src/coldcase/__init__.py`, then
+publish a GitHub release with a matching new tag such as `v0.2.0`. GitHub builds
+the files and attaches them.
 
 MIT licensed.

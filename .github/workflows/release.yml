@@ -1,6 +1,6 @@
 name: Release
 
-# Push a tag such as v0.2.0 to publish the files the installers download.
+# Publish a release on GitHub, or push a tag such as v0.2.0, to build the files the installers download.
 on:
   push:
     tags: ["v*"]
@@ -25,4 +25,8 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/coldcase.pyz dist/install.sh dist/install.ps1 --verify-tag --title "Coldcase ${GITHUB_REF_NAME#v}" --generate-notes
+        # Publishing on the website creates the release first, then the tag.
+        run: |
+          gh release view "$GITHUB_REF_NAME" ||
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "Coldcase ${GITHUB_REF_NAME#v}" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" dist/coldcase.pyz dist/install.sh dist/install.ps1 --clobber
