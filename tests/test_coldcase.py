@@ -138,6 +138,7 @@ def test_reveal_needs_confirmation(repo, monkeypatch, capsys):
     assert state(repo)["1"]["status"] == "revealed"
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows reports closed pipes differently")
 def test_closed_pipe_is_quiet(repo):
     scan()
     proc = subprocess.Popen([sys.executable, "-m", "coldcase", "list"], cwd=repo,

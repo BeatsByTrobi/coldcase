@@ -119,6 +119,14 @@ def cmd_list(args):
     return 0
 
 
+def remove_tree(path):
+    # Git marks its objects read-only, which stops Windows from deleting them.
+    for folder, _, files in os.walk(path / ".git"):
+        for name in files:
+            os.chmod(os.path.join(folder, name), 0o600)
+    shutil.rmtree(path)
+
+
 def cmd_open(args):
     repo, store, _ = context()
     number = args.case
@@ -133,7 +141,7 @@ def cmd_open(args):
     if space.exists():
         ours = (space / ".git" / MARKER).exists()
         if args.restart and ours:
-            shutil.rmtree(space)
+            remove_tree(space)
         elif ours and case.get("workspace"):
             print("This case is already open. Use --restart to throw away your changes.\n")
             show_case(number, case)

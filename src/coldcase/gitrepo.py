@@ -74,7 +74,7 @@ class Repo:
             env = {"GIT_INDEX_FILE": str(Path(tmp) / "index")}
             self.git("read-tree", sha, env=env)
             what = ["-a"] if paths is None else ["--", *paths]
-            self.git("checkout-index", "-f", f"--prefix={dest}/", *what, env=env)
+            self.git("checkout-index", "-f", f"--prefix={dest.as_posix()}/", *what, env=env)
 
 
 def init_workspace(path):
