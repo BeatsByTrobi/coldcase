@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coldcase, a detective game made from your own bugs</title>
+<meta name="description" content="Coldcase finds old bug fixes in your git history, puts the bug back and asks you to solve it. Free, open source and runs on your own computer.">
+<meta property="og:title" content="Coldcase">
+<meta property="og:description" content="A detective game made from your own bugs">
+<meta name="theme-color" content="#141415">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="wrap top">
+  <a class="brand" href="./"><img src="icon.svg" width="28" height="28" alt="">Coldcase</a>
+  <nav aria-label="Main">
+    <a href="#how">How it works</a>
+    <a href="#dashboard">Dashboard</a>
+    <a href="https://github.com/BeatsByTrobi/coldcase">GitHub</a>
+    <a class="button small" href="#install">Install</a>
+  </nav>
+</header>
+
+<main id="main">
+<section class="wrap hero">
+  <div>
+    <h1>Solve the bugs your project already fixed</h1>
+    <p class="lead">Coldcase finds old bug fixes in your git history, puts the bug back and hands you the case. You find the culprit, in your own editor.</p>
+    <div class="actions">
+      <a class="button main" href="#install">Install Coldcase</a>
+      <a class="button" href="https://github.com/BeatsByTrobi/coldcase">View the code</a>
+    </div>
+  </div>
+  <figure class="file">
+    <div class="tab">Case 002, click</div>
+    <div class="folder"><div class="sheet">
+      <h2>The Curious Case of the Missing Envvar Sequence</h2>
+      <p class="facts"><span><span aria-hidden="true">●●○</span> Medium</span><span>Par 25 min</span></p>
+      <dl>
+        <dt>Report</dt><dd>Fix `show_envvar` output for a sequence or an empty `envvar`</dd>
+        <dt>Failing test</dt><dd>test_missing_envvar_sequence</dd>
+        <dt>Suspects</dt><dd>src/click/core.py<br>src/click/formatting.py<br>src/click/globals.py<br>src/click/utils.py</dd>
+        <dt>Culprit</dt><dd><details><summary><span class="bar"></span><span class="hint">Reveal</span></summary>src/click/core.py</details></dd>
+      </dl>
+    </div></div>
+    <figcaption>A real case, from the open source project <a href="https://github.com/pallets/click">Click</a></figcaption>
+  </figure>
+</section>
+
+<section class="wrap" id="how">
+  <h2>From commit to case file</h2>
+  <ol class="steps">
+    <li><h3>Find</h3><p>It looks for small commits that sound like a bug fix and change both the code and a test.</p></li>
+    <li><h3>Prove</h3><p>It runs the test before and after the fix. Only a test that fails, then passes, makes a case.</p></li>
+    <li><h3>Hide</h3><p>You get a fresh folder with the bug back in, no history to peek at and the culprit blacked out.</p></li>
+    <li><h3>Judge</h3><p>Your fix is checked against the original tests, so changing the tests won't help.</p></li>
+  </ol>
+</section>
+
+<section class="wrap split">
+  <div>
+    <h2>Played in your terminal</h2>
+    <p>Start a case, fix it in the editor you already use, then hand it in.</p>
+    <dl class="commands">
+      <div><dt>coldcase scan</dt><dd>Find cases in this project</dd></div>
+      <div><dt>coldcase open</dt><dd>Start the easiest one</dd></div>
+      <div><dt>coldcase hint</dt><dd>Get a clue, for 20 points</dd></div>
+      <div><dt>coldcase solve</dt><dd>Check your fix</dd></div>
+    </dl>
+    <p>A case is worth up to 100 points. Collect enough and you rise from Rookie to Legend.</p>
+  </div>
+  <img src="terminal.webp" width="1660" height="1030" loading="lazy" alt="A case in the terminal, with the bug report, failing tests, suspects and difficulty">
+</section>
+
+<section class="wrap" id="dashboard">
+  <div class="intro">
+    <h2>A private archive for your team</h2>
+    <p>Install the dashboard on your own machine to search every case in the browser. Give people accounts, choose which projects they see, and link GitHub to add repositories.</p>
+  </div>
+  <img src="dashboard.webp" width="1600" height="800" loading="lazy" alt="The dashboard, with search and filters beside a list of cases whose culprits are blacked out">
+  <ul class="points">
+    <li>Answers stay on the server until a case is closed</li>
+    <li>Open to your own computer only, unless you change it</li>
+    <li>No tracking and no AI</li>
+  </ul>
+</section>
+
+<section class="wrap" id="install">
+  <h2>Install it with one line</h2>
+  <p>This adds a <code>coldcase</code> command, and git and Python if they're missing.</p>
+  <div class="installs">
+    <div><h3>Linux and macOS</h3><pre tabindex="0">curl -fsSL https://raw.githubusercontent.com/BeatsByTrobi/coldcase/main/install.sh | sh</pre></div>
+    <div><h3>Windows, in PowerShell</h3><pre tabindex="0">irm https://raw.githubusercontent.com/BeatsByTrobi/coldcase/main/install.ps1 | iex</pre></div>
+    <div><h3>Then, in your project</h3><pre tabindex="0">coldcase scan</pre></div>
+  </div>
+  <div class="need">
+    <p>Coldcase works with Python projects that use pytest.</p>
+    <p>Only scan projects you trust. Scanning runs their old code and tests on your computer.</p>
+  </div>
+</section>
+</main>
+
+<footer class="wrap">
+  <p>Coldcase is free and open source, under the MIT License</p>
+  <nav aria-label="Footer">
+    <a href="https://github.com/BeatsByTrobi/coldcase#readme">Docs</a>
+    <a href="https://github.com/BeatsByTrobi/coldcase/releases">Releases</a>
+    <a href="https://github.com/BeatsByTrobi/coldcase/issues">Report a problem</a>
+  </nav>
+</footer>
+</body>
+</html>
