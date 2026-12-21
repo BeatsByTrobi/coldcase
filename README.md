@@ -1,6 +1,7 @@
 # 🔎 Coldcase
 
 [![Tests](https://github.com/BeatsByTrobi/coldcase/actions/workflows/tests.yml/badge.svg)](https://github.com/BeatsByTrobi/coldcase/actions/workflows/tests.yml)
+[![Latest release](https://img.shields.io/github/v/release/BeatsByTrobi/coldcase)](https://github.com/BeatsByTrobi/coldcase/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **Solve your codebase's old bugs as detective cases.**
@@ -14,6 +15,18 @@ Use it to:
 - **Learn a new codebase** by seeing how it really breaks
 - **Practise debugging** on real code instead of toy exercises
 - **Challenge your team** to beat the person who fixed it first
+
+[Install](#install) • [Quick start](#quick-start) • [Commands](#commands) •
+[Scoring](#scoring) • [Troubleshooting](#troubleshooting) • [Contributing](#contributing)
+
+## Features
+
+- **Real bugs** from your own project's history, each one checked to be solvable
+- **Case files** with a bug report, failing tests, suspects and a difficulty rating
+- **Three hints**, from the file down to the original commit message
+- **Automatic judging** that you can't cheat by editing the tests
+- **Scores and ranks**, from Rookie to Legend
+- **Colourful terminal output** that turns plain when piped
 
 ## A case from start to finish
 
@@ -55,6 +68,8 @@ again.
 > [!NOTE]
 > Don't use `pip install coldcase`. That name on PyPI belongs to another project.
 
+**Works on** Linux, macOS and Windows with Python 3.9 or newer.
+
 ## Quick start
 
 > [!WARNING]
@@ -62,6 +77,7 @@ again.
 > your computer, without a security sandbox.
 
 1. Go to a Python project that uses pytest, and activate its virtual environment.
+   The project's dependencies and pytest need to be installed there.
 2. Find some cases:
 
    ```bash
@@ -84,8 +100,9 @@ again.
 
 | Command | What it does |
 | --- | --- |
+| `coldcase` | Show the home screen |
 | `coldcase scan` | Find playable bugs in the git history |
-| `coldcase list` | Show your cases and total score |
+| `coldcase list` | Show your cases, total score and rank |
 | `coldcase open [number]` | Start a case; without a number, the easiest new one |
 | `coldcase hint` | Get the next hint |
 | `coldcase solve` | Check your fix |
@@ -99,9 +116,12 @@ Useful options:
 | `scan --max-checks 200` | Search further back in the history (default 50 commits) |
 | `scan --python PATH` | Use a specific Python to run the project's tests |
 | `scan -v` | Say why each commit was skipped |
+| `scan --timeout 300` | Allow more seconds for each test run (default 120); `solve` takes it too |
 | `open --dir FOLDER` | Put the case somewhere other than `~/.coldcase` |
 | `open 2 --restart` | Throw away your changes to case 2 and start over |
 | `reveal --yes` | Give up on an open case and see the answer |
+
+Run `coldcase --version` to see which version you have.
 
 ## Scoring
 
