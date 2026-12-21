@@ -107,7 +107,7 @@ def field(label, lines, *styles):
 
 
 def bar(value, total, size=20, color="green"):
-    filled = round(size * value / total) if total else 0
+    filled = max(round(size * value / total), value > 0) if total else 0
     return paint(sym["full"] * filled, color) + paint(sym["empty"] * (size - filled), "dim")
 
 

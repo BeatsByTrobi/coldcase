@@ -203,7 +203,9 @@ or remove someone. Changes apply at once.
 - **Admins** see every project and manage accounts and GitHub.
 - **Members** see only the projects you tick for them, and can change their own password.
 
-Everyone who can see a project shares its cases and score.
+Everyone who can see a project shares its cases, score and badges.
+
+The **Archive** pages show trails, lessons, cold spots and badges.
 
 ### Link GitHub
 
@@ -260,9 +262,16 @@ the internet.
 | `coldcase scan` | Find playable bugs in the git history |
 | `coldcase list` | Show your cases, total score and rank |
 | `coldcase open [number]` | Start a case; without a number, the easiest new one |
+| `coldcase accuse FILE` | Name the culprit before any hints, for bonus points |
 | `coldcase hint` | Get the next hint |
 | `coldcase solve` | Check your fix |
 | `coldcase reveal` | Show the original fix |
+| `coldcase debrief [number]` | Note what caused a bug, in one line |
+| `coldcase lessons [word]` | Read your debriefs |
+| `coldcase spots` | Show which files keep causing bugs |
+| `coldcase trail` | Follow or create a trail of cases |
+| `coldcase badges` | Show your badges |
+| `coldcase share [number]` | Save an image of a solved case |
 | `coldcase dashboard` | Search your cases in a web app |
 
 Useful options:
@@ -283,6 +292,8 @@ Run `coldcase --version` to see which version you have.
 ## Scoring
 
 Every case starts at 100 points, and a solved case is always worth at least 10.
+Name the culprit with `coldcase accuse` before you use a hint, and it's worth 20 more.
+You get one try per case, and a wrong guess costs nothing.
 
 | | Cost |
 | --- | --- |
@@ -295,7 +306,44 @@ Par is 10 minutes for easy cases (●○○), 25 for medium (●●○) and 45 f
 Giving up scores nothing.
 
 Your total earns you a rank: Rookie, Detective (100), Inspector (300), Chief
-Inspector (800) and Legend (2000).
+Inspector (800) and Legend (2000). There are seven badges to earn too, such as solving
+a hard case without hints.
+
+`coldcase share` saves an SVG image of a solved case to show off. It has the title and
+your result, but no code, file names or project name. Titles come from test names, so
+check the title before you share one from private work.
+
+## For teams
+
+### Trails
+
+A trail is a list of cases that teaches someone a codebase. Scan the project, pick the
+cases that explain it best, and put them in order:
+
+```sh
+coldcase trail create "Welcome" 3 1 5 --about "How orders move through the shop"
+```
+
+This saves `.coldcase/trails/welcome.json` in the project. Commit it. You can write a
+`note` for each case in that file, and it's shown when someone opens the case.
+
+A new teammate clones the project, installs its dependencies and runs this, again after
+each case, until they're done:
+
+```sh
+coldcase trail start welcome
+```
+
+### Lessons
+
+After you close a case, Coldcase asks what caused the bug. Your answers become a list
+you can search with `coldcase lessons` or in the dashboard.
+
+### Cold spots
+
+`coldcase spots` ranks files by how many bug fixes touched them. Fixes behind your
+unsolved cases are left out, so it never gives away a culprit. It goes by commit
+messages, so treat it as a hint about where to look rather than a verdict.
 
 ## How it works
 
@@ -310,8 +358,8 @@ Inspector (800) and Legend (2000).
 4. **Judge.** `solve` checks a copy of your work against the original tests, so
    editing the tests won't help. You also can't break tests that passed before.
 
-Coldcase doesn't change your project's files. It keeps its records in
-`.git/coldcase/`, and puts cases in their own folders. There's no AI and no
+Coldcase doesn't change your project's files, except to add a trail when you create one.
+It keeps its records in `.git/coldcase/`, and puts cases in their own folders. There's no AI and no
 tracking.
 
 ## Troubleshooting

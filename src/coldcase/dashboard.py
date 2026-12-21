@@ -12,16 +12,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from . import admin
+from . import admin, explore
 from .auth import AuthError
 from .cases import PAR_MINUTES, Store
 from .github import GitHub, GitHubError
 from .gitrepo import GitError, Repo
+from .progress import CLOSED, LEVELS, rank, share_card
 from .web import HEADERS, PUBLIC, page
 
-LEVELS = {1: "easy", 2: "medium", 3: "hard"}
 STATUSES = {"new": "New", "open": "On the case", "solved": "Solved", "revealed": "Gave up"}
-CLOSED = ("solved", "revealed")
 # Sidebar name, page title and the statuses each one covers.
 VIEWS = {"": ("All cases", "All cases", tuple(STATUSES)),
          "unsolved": ("Open", "Open cases", ("new", "open")),
@@ -33,8 +32,6 @@ BAR = '<span class="bar" role="img" aria-label="Hidden until closed"></span>'
 SEARCH_ICON = ('<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
                'stroke-width="1.5" stroke-linecap="round" aria-hidden="true">'
                '<circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg>')
-RANKS = [(2000, "Legend"), (800, "Chief Inspector"), (300, "Inspector"),
-         (100, "Detective"), (0, "Rookie")]
 LOOPBACK = {"127.0.0.1", "::1", "localhost"}
 
 def login_page(error=""):
@@ -66,7 +63,7 @@ def haystack(repo, case):
     """Only what an unsolved case already shows."""
     words = [repo.root.name, case["title"], case["brief"], *case["suspects"], *case["targets"]]
     if case["status"] in CLOSED:
-        words += [case["message"], *case["source"]]
+        words += [case["message"], *case["source"], case.get("debrief", "")]
     return " ".join(words).casefold()
 
 
@@ -140,7 +137,10 @@ def sidebar(cases, user, query=None, here=""):
             + group("Projects", "project", [("", "All projects"), *names])
             + group("Difficulty", "level", [("", "Any difficulty"),
                                             *((v, v.capitalize()) for v in LEVELS.values())])
-            + f'</nav><div class="out">{link("/admin", "Admin") if user.admin else ""}'
+            + "<h2>Archive</h2><div>"
+            + "".join(f'<a href="{path}"{admin.current(path == here)}>{label}</a>'
+                      for path, label in explore.LINKS)
+            + f'</div></nav><div class="out">{link("/admin", "Admin") if user.admin else ""}'
               f'{link("/account", "Account")}'
               '<form method="post" action="/logout"><button>Log out</button></form></div></div>')
 
@@ -149,7 +149,6 @@ def index_page(cases, query, user):
     shown = select(cases, query)
     solved = [c for *_, c in cases if c["status"] == "solved"]
     points = sum(c["score"] for c in solved)
-    rank = next(name for needed, name in RANKS if points >= needed)
     many = len({i for i, *_ in cases}) > 1
 
     rows = "".join(
@@ -175,7 +174,7 @@ def index_page(cases, query, user):
         total = f"{len(shown)} of {total}"
     title = VIEWS.get(query.get("status", ""), ("", "Cases"))[1]
     head = (f'<div class="head"><h1>{title}</h1><p class="dim">{total}, {len(solved)} solved, '
-            f'{points} point{"" if points == 1 else "s"}, rank {escape(rank)}</p></div>')
+            f'{points} point{"" if points == 1 else "s"}, rank {rank(points)}</p></div>')
     return page(title, head + body, sidebar(cases, user, query))
 
 
@@ -191,24 +190,30 @@ def diff_html(text):
     return '<pre class="diff">' + "\n".join(lines) + "</pre>"
 
 
-def case_page(repo, number, case, cases, user):
+def case_page(index, repo, number, case, cases, user):
     closed = case["status"] in CLOSED
+    note = f'<dt>Note</dt><dd>{escape(case["note"])}</dd>' if case.get("note") else ""
+    debrief = (f'<dt>Debrief</dt><dd>{escape(case["debrief"])}</dd>'
+               if closed and case.get("debrief") else "")
     body = ('<a class="back" href="/">All cases</a><article class="file">'
             f'<div class="tab">Case {number:03d}, {escape(repo.root.name)}</div>'
             f'<div class="folder"><div class="sheet"><h1>{escape(case["title"])}</h1>'
             f'<div class="facts">{status_text(case)}<span>{pips(case)} '
             f'{LEVELS[case["difficulty"]].capitalize()}</span>'
             f'<span>Par {PAR_MINUTES[case["difficulty"]]} min</span></div>'
-            f'<dl><dt>Report</dt><dd>{escape(case["brief"])}</dd>'
+            f'<dl><dt>Report</dt><dd>{escape(case["brief"])}</dd>{note}'
             f'<dt>Failing tests</dt><dd>{items(case["targets"])}</dd>'
             f'<dt>Suspects</dt><dd>{items(case["suspects"])}</dd>'
             f'<dt>Culprit</dt><dd>{items(case["source"]) if closed else BAR}</dd>'
-            "</dl></div></div></article>")
+            f"{debrief}</dl></div></div></article>")
     if closed:
         try:
             diff = diff_html(repo.diff(case["parent"], case["sha"], case["source"]))
         except GitError:
             diff = '<p class="dim">That commit is no longer in the repository.</p>'
+        if case["status"] == "solved":
+            body += (f'<p class="next"><a class="link" href="/card?p={index}&amp;n={number}" '
+                     "download>Save a share card</a> with your result and no code on it</p>")
         body += (f'<section class="fix"><h2>Original fix <span class="num type">'
                  f'{escape(case["sha"][:12])}</span></h2>'
                  f'<pre>{escape(case["message"])}</pre>{diff}</section>')
@@ -287,11 +292,30 @@ class Handler(BaseHTTPRequestHandler):
         cases = load_cases(self.server.projects(), user)
         if url.path == "/":
             return self.send(200, index_page(cases, query, user))
-        if url.path == "/case":
+        if url.path in ("/case", "/card"):
             for index, repo, number, case in cases:
-                if (str(index), str(number)) == (query.get("p"), query.get("n")):
-                    return self.send(200, case_page(repo, number, case, cases, user))
+                if (str(index), str(number)) != (query.get("p"), query.get("n")):
+                    continue
+                if url.path == "/case":
+                    return self.send(200, case_page(index, repo, number, case, cases, user))
+                if case["status"] == "solved":
+                    return self.send(200, share_card(case), "image/svg+xml", [
+                        ("Content-Disposition", f'attachment; filename="case-{number:04d}.svg"')])
+        if url.path in explore.PAGES:
+            title, body = explore.PAGES[url.path](cases, self.repos(user), query)
+            return self.send(200, page(title, body, sidebar(cases, user, here=url.path)))
         return self.not_found(cases, user)
+
+    def repos(self, user):
+        """[(project number, repo)] this person may see, with cases or not."""
+        found = []
+        for index, path in enumerate(self.server.projects()):
+            if user.may_see(path):
+                try:
+                    found.append((index, Repo(path)))
+                except (GitError, OSError):
+                    continue
+        return found
 
     def not_found(self, cases, user):
         return self.send(404, page(

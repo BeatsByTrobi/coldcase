@@ -37,6 +37,22 @@ class Repo:
             if len(parts) == 3:
                 yield tuple(parts)
 
+    def commit(self, sha):
+        """(sha, parent, message) of one ordinary commit, or None."""
+        out = self.git("log", "-1", "--format=%H%x00%P%x00%B", sha, "--")
+        sha, parent, message = out.rstrip("\n").split("\x00", 2)
+        return (sha, parent, message) if len(parent.split()) == 1 else None
+
+    def history(self, limit=5000):
+        """Yield (sha, unix time, message, changed paths), newest first, without merges."""
+        out = self.git("log", "--no-merges", f"--max-count={limit}", "--no-renames",
+                       "--name-only", "-z", "--format=%x01%H%x00%ct%x00%B%x00")
+        for record in out.split("\x01")[1:]:
+            parts = record.split("\x00")
+            if len(parts) > 3:
+                yield (parts[0], int(parts[1]), parts[2],
+                       [p.lstrip("\n") for p in parts[3:] if p.strip("\n")])
+
     def changed_files(self, old, new):
         """Return [(status, path)]; a rename shows as a delete plus an add."""
         parts = self.git("diff", "--no-renames", "--name-status", "-z", old, new).split("\x00")

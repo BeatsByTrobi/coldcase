@@ -54,6 +54,8 @@ figcaption{margin-top:12px;font-size:14px;color:var(--dim)}
 .steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:32px;margin-top:40px;list-style:none;counter-reset:s}
 .steps li{padding-top:16px;border-top:1px solid var(--line);counter-increment:s}
 .steps li::before{content:"00" counter(s);display:block;margin-bottom:24px;font:14px/20px var(--type);color:var(--dim)}
+.steps.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.three li::before{display:none}
 .steps p{margin-top:8px;font-size:15px;line-height:24px}
 .split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:64px;align-items:center}
 .split h2+p,.intro h2+p,#install h2+p{margin-top:16px}
@@ -72,6 +74,7 @@ margin-top:128px!important;padding-top:32px;padding-bottom:48px;color:var(--dim)
 @media(max-width:960px){.hero,.split{grid-template-columns:minmax(0,1fr);gap:48px}
 .hero{min-height:0}
 .steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+.steps.three{grid-template-columns:minmax(0,1fr)}
 h1{font-size:44px;line-height:48px}}
 @media(max-width:600px){.wrap{padding-left:16px;padding-right:16px}
 section{padding-top:80px}

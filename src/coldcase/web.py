@@ -119,6 +119,30 @@ form.block{margin-top:24px}
 .block{max-width:640px;margin-top:48px}
 .block h2{margin:0 0 4px;font-size:16px;line-height:24px;font-weight:500}
 .block p{color:var(--dim)}
+.about{margin:-16px 0 32px}
+.foot{margin-top:16px}
+progress{display:block;width:100%;height:8px;border:0;border-radius:4px;overflow:hidden;
+appearance:none;background:var(--raised)}
+progress::-webkit-progress-bar{background:var(--raised)}
+progress::-webkit-progress-value{background:var(--dim);border-radius:4px}
+progress::-moz-progress-bar{background:var(--dim);border-radius:4px}
+.spots .row{grid-template-columns:minmax(0,2fr) minmax(0,1fr) 56px 72px 112px}
+.spots .row:nth-child(2) progress::-webkit-progress-value{background:var(--accent)}
+.spots .row:nth-child(2) progress::-moz-progress-bar{background:var(--accent)}
+.lessons,.trail,.badges{margin:0;padding:0;list-style:none;line-height:20px}
+.lessons li,.badges li{padding:20px 0;border-top:1px solid var(--line)}
+.lessons,.badges{max-width:760px}
+.lesson{margin-bottom:8px;font:16px/24px var(--type);overflow-wrap:anywhere}
+.block progress{margin:16px 0}
+.trail{margin-bottom:16px;counter-reset:t}
+.trail li{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:8px;padding:12px 0;
+border-top:1px solid var(--line);counter-increment:t}
+.trail li::before{content:counter(t);color:var(--muted)}
+.badges li{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:16px;align-items:center}
+.badges h2{margin:0;font-size:14px;line-height:20px;font-weight:500;color:var(--dim)}
+.badges .done h2{color:var(--text)}
+.mark{width:24px;height:16px;border:1px solid var(--muted);border-radius:2px 6px 2px 2px}
+.done .mark{background:var(--folder);border-color:var(--folder)}
 .fields{display:grid;gap:16px;margin-top:20px}
 .fields label.field{display:grid;gap:8px}
 .fields input:not([type=checkbox]),.fields select,.find input{width:100%;height:40px;padding:0 12px;
@@ -159,6 +183,9 @@ height:auto;padding:12px 0}
 .people .row span:last-child{grid-column:1/3}
 .repos .row{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto;height:auto}
 .repos .row .where{display:none}
+.spots .row{grid-template-columns:minmax(0,1fr) 40px 96px;grid-template-rows:auto}
+.spots progress,.spots .row span:nth-child(4){display:none}
+.spots .row code{white-space:normal;overflow-wrap:anywhere}
 .fields input:not([type=checkbox]),.fields select,.find input{font-size:16px}
 .folder{padding:8px}
 .sheet{padding:24px 16px}

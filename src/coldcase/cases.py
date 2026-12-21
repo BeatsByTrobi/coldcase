@@ -14,6 +14,7 @@ FIX_WORDS = re.compile(
 MAX_SOURCE_FILES = 4
 MAX_CHANGED_LINES = 120
 PAR_MINUTES = {1: 10, 2: 25, 3: 45}
+ACCUSE_BONUS = 20
 REDACTED = "█████"
 TITLES = ["The {} Affair", "The Mystery of the {}", "The {} Incident", "The Curious Case of the {}"]
 
@@ -39,22 +40,28 @@ def is_source(path):
 def candidates(repo):
     """Commits that look like a small bug fix that came with a test."""
     for sha, parent, message in repo.commits():
-        if not FIX_WORDS.search(message):
-            continue
-        changes = repo.changed_files(parent, sha)
-        source = [p for _, p in changes if is_source(p)]
-        tests = [p for s, p in changes if s != "D" and is_test_module(p)]
-        if not tests or not 1 <= len(source) <= MAX_SOURCE_FILES:
-            continue
-        # A brand new module is a feature: nobody could guess its name.
-        if any(s == "A" and is_source(p) for s, p in changes):
-            continue
-        yield {
-            "sha": sha, "parent": parent, "message": message.strip(),
-            "source": source, "test_modules": tests,
-            "test_files": [p for s, p in changes if s != "D" and is_test_path(p)],
-            "deleted_tests": [p for s, p in changes if s == "D" and is_test_path(p)],
-        }
+        if FIX_WORDS.search(message):
+            cand = candidate(repo, sha, parent, message)
+            if cand:
+                yield cand
+
+
+def candidate(repo, sha, parent, message):
+    """The commit's code and tests, or None if it can't be a case."""
+    changes = repo.changed_files(parent, sha)
+    source = [p for _, p in changes if is_source(p)]
+    tests = [p for s, p in changes if s != "D" and is_test_module(p)]
+    if not tests or not 1 <= len(source) <= MAX_SOURCE_FILES:
+        return None
+    # A brand new module is a feature: nobody could guess its name.
+    if any(s == "A" and is_source(p) for s, p in changes):
+        return None
+    return {
+        "sha": sha, "parent": parent, "message": message.strip(),
+        "source": source, "test_modules": tests,
+        "test_files": [p for s, p in changes if s != "D" and is_test_path(p)],
+        "deleted_tests": [p for s, p in changes if s == "D" and is_test_path(p)],
+    }
 
 
 def plant_tests(repo, case, tree):
@@ -172,7 +179,20 @@ def pick_suspects(repo, case):
 
 def score(case, minutes):
     late = max(0, minutes - PAR_MINUTES[case["difficulty"]])
-    return max(10, 100 - 20 * case["hints"] - min(30, int(late)))
+    bonus = ACCUSE_BONUS if case.get("accusation") == "right" else 0
+    return max(10, 100 - 20 * case["hints"] - min(30, int(late))) + bonus
+
+
+def accuse(case, name):
+    """Record the one accusation a case allows. Returns the accused file."""
+    named = [p for i, p in enumerate(case["suspects"], 1)
+             if name in (p, str(i)) or PurePosixPath(p).name == name]
+    if len(named) != 1:
+        raise ValueError("That isn't one of the suspects." if not named
+                         else "Several suspects have that name. Use the full path.")
+    case["accused"] = named[0]
+    case["accusation"] = "right" if named[0] in case["source"] else "wrong"
+    return named[0]
 
 
 # --- storing -------------------------------------------------------------

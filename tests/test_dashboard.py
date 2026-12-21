@@ -158,6 +158,40 @@ def test_answers_stay_hidden_until_closed(site):
     assert "1 of 2" in text and "The Solved One" in text
 
 
+def test_archive_pages(site, project, accounts):
+    path = project / ".git/coldcase/cases.json"
+    data = json.loads(path.read_text())
+    data["cases"]["1"].update(debrief="LEAK", note="mind <b>this")
+    data["cases"]["2"].update(debrief="off <by> one")
+    path.write_text(json.dumps(data))
+    trail = project / ".coldcase/trails/welcome.json"
+    trail.parent.mkdir(parents=True)
+    trail.write_text(json.dumps({"name": "Hi <i>", "cases": [{"sha": "a" * 40}, {"sha": "c" * 40}]}))
+    cookie = login(site)
+    lessons = site("GET", "/lessons", cookie=cookie)[2]
+    assert "off &lt;by&gt; one" in lessons and "LEAK" not in lessons
+    assert "No lessons match" in site("GET", "/lessons?q=zebra", cookie=cookie)[2]
+    trails = site("GET", "/trails", cookie=cookie)[2]
+    assert "Hi &lt;i&gt;" in trails and "Not opened yet" in trails
+    assert "1 of 1" not in trails and "Earned" in site("GET", "/badges", cookie=cookie)[2]
+    case = site("GET", "/case?p=0&n=1", cookie=cookie)[2]
+    assert "mind &lt;b&gt;this" in case and "LEAK" not in case
+    assert site("GET", "/spots", cookie=cookie)[0] == 200  # a repository without commits
+
+    status, headers, text = site("GET", "/card?p=0&n=2", cookie=cookie)
+    assert status == 200 and headers["Content-Type"].startswith("image/svg+xml")
+    assert "attachment" in headers["Content-Disposition"] and SECRET_WORD not in text
+    assert site("GET", "/card?p=0&n=1", cookie=cookie)[0] == 404  # not solved
+
+    accounts.add("sam", PASSWORD)  # sees no projects
+    sam = login(site, "sam")
+    for page in ("/lessons", "/trails", "/spots", "/badges"):
+        status, _, text = site("GET", page, cookie=sam)
+        assert status == 200 and "off &lt;by" not in text and "Hi &lt;i" not in text
+        assert "shop" not in text and site("GET", page)[0] == 303
+    assert site("GET", "/card?p=0&n=2", cookie=sam)[0] == 404
+
+
 def test_refuses_plain_http_to_the_network(accounts):
     guard = auth.Guard(accounts)
     with pytest.raises(ValueError, match="plain HTTP"):

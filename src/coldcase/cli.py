@@ -9,16 +9,14 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from . import __version__, auth, dashboard, projects, service, ui
-from .cases import PAR_MINUTES, Store, candidates, check_solution, plant_tests, score, verify
+from . import __version__, auth, dashboard, progress, projects, service, trails, ui
+from .cases import (ACCUSE_BONUS, PAR_MINUTES, Store, accuse, candidate, candidates,
+                    check_solution, plant_tests, score, verify)
 from .gitrepo import GitError, Repo, init_workspace
 from .runner import RunError, check_pytest, find_python
 
 MARKER = "coldcase.json"  # inside the workspace's .git
 LEVELS = {1: ("easy", "green"), 2: ("medium", "yellow"), 3: ("hard", "red")}
-RANKS = [(2000, "Legend"), (800, "Chief Inspector"), (300, "Inspector"),
-         (100, "Detective"), (0, "Rookie")]
-
 
 class UserError(Exception):
     pass
@@ -30,10 +28,6 @@ def pips(case):
 
 def tag(number):
     return ui.paint(f"#{int(number):04d}", "bold")
-
-
-def rank(points):
-    return next(name for needed, name in RANKS if points >= needed)
 
 
 def duration(minutes):
@@ -52,6 +46,12 @@ def context():
             raise UserError(f"The original repo is gone: {link['repo']}")
         repo = Repo(link["repo"])
     return repo, Store(repo), number
+
+
+def project():
+    """Like context(), for commands that are about the whole project."""
+    repo, store, _ = context()
+    return repo, store
 
 
 def get_case(store, number):
@@ -139,7 +139,7 @@ def cmd_list(args):
     ui.box("CASE FILES", ui_rows)
     print(f"\n  Solved  {ui.bar(solved, len(store.cases))} {solved}/{len(store.cases)}")
     print(f"  Score   {ui.paint(total, 'bold', 'yellow')} points")
-    print(f"  Rank    {ui.paint(rank(total), 'bold', 'magenta')}")
+    print(f"  Rank    {ui.paint(progress.rank(total), 'bold', 'magenta')}")
     return 0
 
 
@@ -198,6 +198,7 @@ def show_case(number, case):
     rows = [
         *(ui.paint(line, "bold") for line in ui.wrap(case["title"])), "",
         *ui.field("Reported", ui.wrap(case["brief"], room)), "",
+        *([*ui.field("Note", ui.wrap(case["note"], room), "cyan"), ""] if case.get("note") else []),
         *ui.field("Evidence", [f"{len(case['targets'])} failing test(s)"]),
         *ui.field("", tests, "red"), "",
         *ui.field("Suspects", case["suspects"], "yellow"), "",
@@ -209,7 +210,37 @@ def show_case(number, case):
     print(f"\nThe scene:  {ui.paint(case['workspace'], 'bold')}")
     print(f"Tests in:   {' '.join(case['test_modules'])}\n")
     ui.tip(f"Fix the bug there, then run {ui.command('coldcase solve')} in that folder.")
+    if not case["hints"] and not case.get("accused"):
+        ui.tip(f"Know who did it? {ui.command('coldcase accuse FILE')} is worth "
+               f"{ACCUSE_BONUS} points, but you only get one try.")
     ui.tip(f"Stuck? {ui.command('coldcase hint')} costs 20 points.")
+
+
+def cmd_accuse(args):
+    _, store, current = context()
+    number, case = active_case(store, args.case, current)
+    if case["status"] != "open":
+        raise UserError(f"Case #{number} is already closed.")
+    if case.get("accused"):
+        raise UserError(f"You already accused {case['accused']}. You only get one try per case.")
+    if case["hints"]:
+        raise UserError("You've had a hint on this case, so it's too late to accuse anyone.")
+    if not args.suspect:
+        ui.box("SUSPECTS", [f"{i}  {p}" for i, p in enumerate(case["suspects"], 1)], "yellow")
+        ui.tip(f"Accuse one with {ui.command('coldcase accuse FILE')}, or its number. "
+               "You only get one try.")
+        return 0
+    try:
+        accused = accuse(case, args.suspect)
+    except ValueError as err:
+        raise UserError(str(err))
+    store.save()
+    if case["accusation"] == "right":
+        ui.ok(f"{accused} did it. That's {ACCUSE_BONUS} bonus points once you fix the bug.")
+        return 0
+    print(f"{ui.paint(ui.sym['bad'], 'bold', 'red')} {accused} has an alibi. "
+          "No bonus, but no harm done.")
+    return 1
 
 
 def cmd_hint(args):
@@ -266,6 +297,7 @@ def cmd_solve(args):
         ui.box("NOT SOLVED YET", rows, "red")
         return 1
     if first_time:
+        before = progress.earned(store.cases.values())
         case.update(status="solved", score=score(case, minutes), minutes=round(minutes, 1))
         store.save()
         points = case["score"]
@@ -274,9 +306,14 @@ def cmd_solve(args):
             *ui.field("Time", [f"{duration(minutes)} (par {PAR_MINUTES[case['difficulty']]} min)"]),
             *ui.field("Hints", [str(case["hints"])]),
             *ui.field("Attempts", [str(case["attempts"])]),
-            ui.paint(f"{'Score':<12}", "dim") + f"{ui.bar(points, 100)} "
+            *(ui.field("Accusation", [f"Right, {ACCUSE_BONUS} bonus points"])
+              if case.get("accusation") == "right" else []),
+            ui.paint(f"{'Score':<12}", "dim") + f"{ui.bar(min(points, 100), 100)} "
             + ui.paint(f"{points} points", "bold", "yellow"),
         ], "green")
+        for name in progress.earned(store.cases.values()):
+            if name not in before:
+                ui.ok(f"New badge: {ui.paint(name, 'bold', 'yellow')}")
     else:
         ui.ok("Your fix works. This case was already closed, so no new points.")
     print()
@@ -287,8 +324,188 @@ def cmd_solve(args):
             answer = "n"
         if answer.strip().lower() in ("", "y", "yes"):
             show_fix(repo, case)
+        if not case.get("debrief"):
+            print()
+            ask_debrief(store, case)
     else:
         ui.tip(f"Run {ui.command('coldcase reveal')} to see the original fix.")
+        ui.tip(f"Note what caused it with {ui.command('coldcase debrief')}.")
+    return 0
+
+
+def save_debrief(store, case, text):
+    text = " ".join(ui.clean(text).split())[:300]
+    if not text:
+        return False
+    case["debrief"] = text
+    store.save()
+    return True
+
+
+def ask_debrief(store, case):
+    try:
+        text = input("What caused this bug, in one line? (Enter to skip) ")
+    except EOFError:
+        return
+    if save_debrief(store, case, text):
+        ui.ok("Added to your lessons.")
+
+
+def closed_case(store, number, current, *statuses):
+    number = number or current
+    if number is None:
+        raise UserError("Which case? Give its number, or run this inside the case folder.")
+    case = get_case(store, number)
+    if case["status"] not in statuses:
+        raise UserError(f"Case #{number} isn't {'solved' if len(statuses) == 1 else 'closed'} yet.")
+    return int(number), case
+
+
+def cmd_debrief(args):
+    _, store, current = context()
+    number, case = closed_case(store, args.case, current, "solved", "revealed")
+    if args.message is not None:
+        text = sys.stdin.read() if args.message == "-" else args.message
+        if not save_debrief(store, case, text):
+            raise UserError("The debrief is empty.")
+        ui.ok(f"Saved the debrief for case #{number}.")
+        return 0
+    if case.get("debrief"):
+        print(case["debrief"])
+        ui.tip(f"Change it with {ui.command(f'coldcase debrief {number} -m TEXT')}.")
+    elif sys.stdin.isatty():
+        ask_debrief(store, case)
+    else:
+        raise UserError("Add the text with -m.")
+    return 0
+
+
+def cmd_lessons(args):
+    _, store = project()
+    rows = [(n, c) for n, c in store.cases.items()
+            if c.get("debrief") and (args.search or "").casefold() in c["debrief"].casefold()]
+    if not rows:
+        raise UserError("No lessons found." if args.search else
+                        "No lessons yet. Close a case, then run `coldcase debrief`.")
+    lines = []
+    for number, case in rows:
+        lines += [*([""] if lines else []), f"{tag(number)} {ui.shorten(case['title'], ui.width() - 10)}",
+                  *(ui.paint(line, "yellow") for line in ui.wrap(case["debrief"]))]
+    ui.box("LESSONS", lines)
+    return 0
+
+
+def cmd_badges(args):
+    _, store = project()
+    rows = []
+    for name, how, have, needed in progress.badges(store.cases.values()):
+        done = have >= needed
+        mark = ui.paint(ui.sym["on"], "yellow") if done else ui.paint(ui.sym["off"], "dim")
+        left = "" if done or needed == 1 else f" ({have}/{needed})"
+        rows.append(f"{mark} " + ui.paint(f"{name:<16}", *(["bold"] if done else ["dim"]))
+                    + ui.shorten(how + left, ui.width() - 4 - 18))
+    ui.box("BADGES", rows, "yellow")
+    return 0
+
+
+def cmd_spots(args):
+    repo, store = project()
+    spots, hidden = progress.cold_spots(repo, store.cases.values(), args.limit)
+    if not spots:
+        raise UserError("No bug fixes found in this project's history.")
+    most, room = spots[0][1], ui.width() - 4 - 12 - 12 - 15
+    rows = [ui.paint(f"{'File':<{room}} {'Fixes':<16} {'Changes':<8} Last fix", "dim")]
+    for path, fixes, changes, last in spots:
+        path = ui.shorten(path, room)
+        rows.append(path + " " * (room - ui.measure(path) + 1)
+                    + ui.bar(fixes, most, 10, "red") + f" {fixes:<5} {changes:<8} "
+                    + ui.shorten(progress.ago(last), 12))
+    ui.box("COLD SPOTS", rows, "red")
+    print("\nThe files that bug fixes keep coming back to.")
+    if hidden:
+        ui.tip(f"{hidden} unsolved case(s) left out, so this gives nothing away.")
+    return 0
+
+
+def cmd_share(args):
+    _, store, current = context()
+    number, case = closed_case(store, args.case, current, "solved")
+    path = Path(args.output or f"case-{number:04d}.svg").expanduser()
+    if path.exists() and not args.output:
+        raise UserError(f"{path} already exists. Choose a name with --output.")
+    path.write_text(progress.share_card(case), encoding="utf-8")
+    ui.ok(f"Saved {ui.paint(path.absolute(), 'bold')}")
+    ui.tip("It shows the title and your result, but no code or project name.")
+    return 0
+
+
+def cmd_trail(args):
+    repo, store = project()
+    if args.action == "create":
+        if not args.name or not args.cases:
+            raise UserError('Give a name and case numbers: coldcase trail create "Welcome" 3 1 5')
+        chosen = [get_case(store, n) for n in dict.fromkeys(args.cases)]
+        path = trails.create(repo, args.name, chosen, args.about or "")
+        ui.ok(f"Saved {ui.paint(path, 'bold')}")
+        ui.tip("Commit that file. You can add a note for each case in it first.")
+        ui.tip(f"Teammates run {ui.command(f'coldcase trail start {trails.slug(args.name)}')}.")
+        return 0
+    if args.action == "start":
+        if not args.name:
+            raise UserError("Which trail? Run `coldcase trail` to see them.")
+        return start_trail(repo, store, trails.find(repo, args.name), args)
+    found = trails.load(repo)
+    if not found:
+        raise UserError('No trails yet. Make one with: coldcase trail create "Welcome" 3 1 5')
+    for trail in found:
+        steps = trails.progress(trail, store.cases)
+        closed = sum(bool(c and c["status"] in progress.CLOSED) for *_, c in steps)
+        rows = [*ui.wrap(trail["about"]), ""] if trail["about"] else []
+        rows.append(f"{ui.bar(closed, len(steps))} {closed}/{len(steps)}")
+        ui.box(ui.clean(trail["name"]), rows)
+        ui.tip(f"Continue with {ui.command('coldcase trail start ' + trail['id'])}")
+    return 0
+
+
+def start_trail(repo, store, trail, args):
+    """Open the trail's next case, adding it first if this copy doesn't have it."""
+    skipped = 0
+    for position, step in enumerate(trail["steps"], 1):
+        number, case = next(((int(n), c) for n, c in store.cases.items()
+                             if c["sha"] == step["sha"]), (None, None))
+        if case and case["status"] in progress.CLOSED:
+            continue
+        if not case:
+            python = find_python(repo.root, args.python or store.data["python"])
+            check_pytest(python)
+            projects.remember(repo.root)
+            try:
+                with ui.Spinner() as spinner:
+                    spinner.text = f"Preparing case {position} of {len(trail['steps'])}"
+                    found = repo.commit(step["sha"])
+                    cand = found and candidate(repo, *found)
+                    if not cand:
+                        raise RunError("that commit can't be a case")
+                    case = verify(repo, cand, python, args.timeout)
+            except GitError:
+                ui.tip(f"Skipped case {position}: its commit isn't in your copy. Try `git fetch`.")
+                skipped += 1
+                continue
+            except RunError as err:
+                ui.tip(f"Skipped case {position}: {err}.")
+                skipped += 1
+                continue
+            store.data["python"] = python
+            number = store.add(case)
+        if step["note"]:
+            case["note"] = ui.clean(step["note"])[:1000]
+            store.save()
+        print(ui.paint(f"{ui.clean(trail['name'])}, case {position} of {len(trail['steps'])}",
+                       "bold") + "\n")
+        return cmd_open(argparse.Namespace(case=number, dir=None, restart=False))
+    if skipped:
+        raise UserError(f"{skipped} case(s) on this trail don't work here.")
+    ui.ok(f"You've finished {ui.clean(trail['name'])}.")
     return 0
 
 
@@ -404,8 +621,13 @@ def cmd_home(args):
           + ui.paint(f"  v{__version__}", "dim") + "\n")
     for name, text in (("scan", "find playable bugs in this project"),
                        ("list", "show your cases, score and rank"),
-                       ("open", "start a case"), ("hint", "get the next hint"),
+                       ("open", "start a case"), ("accuse", "name the culprit for bonus points"),
+                       ("hint", "get the next hint"),
                        ("solve", "check your fix"), ("reveal", "show the original fix"),
+                       ("lessons", "read what past bugs taught you"),
+                       ("spots", "see which files keep causing bugs"),
+                       ("trail", "follow cases a teammate picked"),
+                       ("badges", "see what you've earned"),
                        ("dashboard", "search your cases in a web app")):
         print(f"  {ui.command(f'coldcase {name:<9}')} {text}")
     print()
@@ -453,7 +675,27 @@ def build_parser():
     p.add_argument("--dir", help="folder to create the case in (default ~/.coldcase/<project>)")
     p.add_argument("--restart", action="store_true", help="discard your changes and start over")
     add("hint", cmd_hint, "get the next hint, for 20 points")
+    p = add("accuse", cmd_accuse, "name the culprit before any hints, for bonus points",
+            case=False)
+    p.add_argument("suspect", nargs="?", help="a suspect's file name or number")
+    p.add_argument("--case", type=int, help="case number")
     add("solve", cmd_solve, "check your fix", runs=True)
+    p = add("debrief", cmd_debrief, "note what caused a bug, in one line")
+    p.add_argument("-m", "--message", metavar="TEXT", help="the note, or - to read it from input")
+    p = add("lessons", cmd_lessons, "read your debriefs", case=False)
+    p.add_argument("search", nargs="?", help="only show lessons containing this")
+    p = add("spots", cmd_spots, "show which files keep causing bugs", case=False)
+    p.add_argument("--limit", type=int, default=15, help="most files to show (default 15)")
+    p = add("trail", cmd_trail, "follow or create a trail of cases for learning a codebase",
+            case=False, runs=True)
+    p.add_argument("action", nargs="?", choices=["create", "start"],
+                   help="start (or continue) a trail, or create one")
+    p.add_argument("name", nargs="?", help="the trail's name")
+    p.add_argument("cases", nargs="*", type=int, help="case numbers, in order, for create")
+    p.add_argument("--about", help="a sentence to introduce the trail")
+    add("badges", cmd_badges, "show your badges", case=False)
+    p = add("share", cmd_share, "save an image of a solved case, with no code on it")
+    p.add_argument("--output", "-o", metavar="FILE", help="where to save it (an SVG image)")
     p = add("reveal", cmd_reveal, "show the original fix")
     p.add_argument("--yes", action="store_true", help="give up on an unsolved case")
     p = add("dashboard", cmd_dashboard, "search your cases in a password-protected web app",
@@ -500,7 +742,8 @@ def main(argv=None):
     except BrokenPipeError:  # e.g. `coldcase reveal | head`
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         return 141
-    except (UserError, GitError, RunError, auth.AuthError, service.ServiceError) as err:
+    except (UserError, GitError, RunError, auth.AuthError, service.ServiceError,
+            trails.TrailError) as err:
         ui.error(str(err))
         return 2
     except KeyboardInterrupt:
