@@ -7,7 +7,7 @@ import shutil
 import tempfile
 from pathlib import Path, PurePosixPath
 
-from .runner import RunError, run_tests
+from .runner import RunError
 
 FIX_WORDS = re.compile(
     r"\b(fix(e[sd]|ing)?|bug(s|fix)?|regression|crash(es|ed)?|incorrect(ly)?|wrong(ly)?)\b", re.I)
@@ -19,45 +19,65 @@ REDACTED = "█████"
 TITLES = ["The {} Affair", "The Mystery of the {}", "The {} Incident", "The Curious Case of the {}"]
 
 
+JS_FILE = re.compile(r"\.[cm]?[jt]sx?$")
+JS_TEST = re.compile(r"\.(test|spec)\.[cm]?[jt]sx?$")
+JS_SKIP = re.compile(r"^\.|\.config\.|\.stories\.|\.min\.|\.d\.[cm]?ts$|^(Grunt|gulp)file\.")
+TEST_FOLDERS = {"test", "tests", "__tests__", "__mocks__", "__snapshots__"}
+BUILT_FOLDERS = {"docs", "dist", "build", "coverage", "vendor", "node_modules"}
+
+
+def language(path):
+    return "python" if path.endswith(".py") else "js" if JS_FILE.search(path) else None
+
+
 def is_test_path(path):
     p = PurePosixPath(path)
-    return (bool({"test", "tests"} & set(p.parts[:-1])) or p.name == "conftest.py"
+    return (bool(TEST_FOLDERS & set(p.parts[:-1])) or p.name == "conftest.py"
             or is_test_module(path))
 
 
 def is_test_module(path):
-    name = PurePosixPath(path).name
-    return name.endswith(".py") and (name.startswith("test_") or name.endswith("_test.py"))
+    p = PurePosixPath(path)
+    if language(path) == "js":
+        return bool(JS_TEST.search(p.name)) or (
+            "__tests__" in p.parts[:-1] and not JS_SKIP.search(p.name))
+    return p.suffix == ".py" and (p.name.startswith("test_") or p.name.endswith("_test.py"))
 
 
 def is_source(path):
-    return (path.endswith(".py") and not is_test_path(path)
-            and PurePosixPath(path).name != "setup.py" and not path.startswith("docs/"))
+    p = PurePosixPath(path)
+    if is_test_path(path) or not language(path):
+        return False
+    if language(path) == "js":
+        return not JS_SKIP.search(p.name) and not BUILT_FOLDERS & set(p.parts[:-1])
+    return p.name != "setup.py" and not path.startswith("docs/")
 
 
 # --- finding -------------------------------------------------------------
 
-def candidates(repo):
+def candidates(repo, kinds=("python",)):
     """Commits that look like a small bug fix that came with a test."""
     for sha, parent, message in repo.commits():
         if FIX_WORDS.search(message):
-            cand = candidate(repo, sha, parent, message)
+            cand = candidate(repo, sha, parent, message, kinds)
             if cand:
                 yield cand
 
 
-def candidate(repo, sha, parent, message):
+def candidate(repo, sha, parent, message, kinds=("python",)):
     """The commit's code and tests, or None if it can't be a case."""
     changes = repo.changed_files(parent, sha)
-    source = [p for _, p in changes if is_source(p)]
     tests = [p for s, p in changes if s != "D" and is_test_module(p)]
+    kind = next((k for k in kinds if any(language(p) == k for p in tests)), None)
+    tests = [p for p in tests if language(p) == kind]
+    source = [p for _, p in changes if is_source(p) and language(p) == kind]
     if not tests or not 1 <= len(source) <= MAX_SOURCE_FILES:
         return None
     # A brand new module is a feature: nobody could guess its name.
-    if any(s == "A" and is_source(p) for s, p in changes):
+    if any(s == "A" and p in source for s, p in changes):
         return None
     return {
-        "sha": sha, "parent": parent, "message": message.strip(),
+        "sha": sha, "parent": parent, "message": message.strip(), "kind": kind,
         "source": source, "test_modules": tests,
         "test_files": [p for s, p in changes if s != "D" and is_test_path(p)],
         "deleted_tests": [p for s, p in changes if s == "D" and is_test_path(p)],
@@ -71,7 +91,7 @@ def plant_tests(repo, case, tree):
     repo.export(case["sha"], tree, case["test_files"])
 
 
-def verify(repo, cand, python, timeout):
+def verify(repo, cand, runner, timeout):
     """Return a full case, or raise RunError saying why it isn't playable."""
     diff = repo.diff(cand["parent"], cand["sha"], cand["source"], 0)
     size = len(re.findall(r"^[+-](?![+-]{2} )", diff, re.M))
@@ -82,11 +102,11 @@ def verify(repo, cand, python, timeout):
         # Buggy version first: most rejects then cost one test run, not two.
         repo.export(cand["parent"], before)
         plant_tests(repo, cand, before)
-        broken = run_tests(python, before, cand["test_modules"], timeout)
+        broken = runner.run(before, cand["test_modules"], timeout)
         if "fail" not in broken.values():
             raise RunError("tests don't catch the bug")
         repo.export(cand["sha"], after)
-        fixed = run_tests(python, after, cand["test_modules"], timeout)
+        fixed = runner.run(after, cand["test_modules"], timeout)
     passing = [t for t, r in fixed.items() if r == "pass"]
     targets = sorted(t for t in passing if broken.get(t) == "fail")
     if not passing:
@@ -109,6 +129,11 @@ def changed_functions(repo, cand):
     """{path: [names]} of functions the fix touched, using the old code."""
     result = {}
     for path in cand["source"]:
+        if language(path) == "js":
+            names = js_functions(repo.show(cand["parent"], path).splitlines(),
+                                 repo.changed_lines(cand["parent"], cand["sha"], path))
+            result[path] = names
+            continue
         try:
             tree = ast.parse(repo.show(cand["parent"], path))
         except (SyntaxError, ValueError):
@@ -136,10 +161,43 @@ def changed_functions(repo, cand):
     return result
 
 
+JS_FUNCTION = re.compile(
+    r"^\s*(?:export\s+)?(?:default\s+)?(?:"
+    r"(?:async\s+)?function\b\s*\*?\s*(\w+)|class\s+(\w+)|"
+    r"(?:const|let|var)\s+(\w+)\s*(?::[^=]+)?=\s*(?:async\b\s*)?(?:function\b|\(|\w+\s*=>|<)|"
+    r"(?:(?:public|private|protected|static|async|override|get|set)\s+)*[*#]?(\w+)\s*"
+    r"(?:<[^>]*>)?\([^;]*\{\s*$)")
+JS_WORDS = {"if", "for", "while", "switch", "catch", "with", "function", "return", "else", "do"}
+
+
+def js_functions(lines, changed):
+    """Best guess at the functions around these lines, going by indentation."""
+    names = []
+    for number in sorted(changed):
+        depth = 1e9
+        for line in reversed(lines[:number]):
+            if not line.strip():
+                continue
+            indent = len(line) - len(line.lstrip())
+            if indent >= depth:
+                continue
+            match = JS_FUNCTION.match(line)
+            name = match and next(filter(None, match.groups()), None)
+            if name and name not in JS_WORDS:
+                if name not in names:
+                    names.append(name)
+                break
+            depth = indent
+    return names
+
+
 def make_title(case):
-    test = case["targets"][0].split("::")[-1].split("[")[0]
-    words = [w for w in re.split(r"_+|(?<=[a-z])(?=[A-Z])", test)
-             if w and w.lower() not in {"test", "tests", "the", "a", "an"}]
+    test = case["targets"][0].split("::", 1)[-1]
+    if case.get("kind") == "js":  # a sentence, after the names of its groups
+        parts = re.split(r"[^\w']+", test.split(" > ")[-1])
+    else:
+        parts = re.split(r"_+|(?<=[a-z])(?=[A-Z])", test.split("::")[-1].split("[")[0])
+    words = [w for w in parts if w and w.lower() not in {"test", "tests", "the", "a", "an"}]
     subject = " ".join(w[:1].upper() + w[1:] for w in words[:5]) or "Nameless Test"
     return random.Random(case["sha"]).choice(TITLES).format(subject)
 
@@ -169,7 +227,8 @@ def pick_suspects(repo, case):
     rng = random.Random(case["sha"])
     folders = {PurePosixPath(p).parent for p in case["source"]}
     others = [p for p in repo.files(case["parent"])
-              if is_source(p) and p not in case["source"]
+              if is_source(p) and language(p) == language(case["source"][0])
+              and p not in case["source"]
               and PurePosixPath(p).name not in {"__init__.py", "_version.py"}]
     near = [p for p in others if PurePosixPath(p).parent in folders]
     pool = near if len(near) >= 3 else others
@@ -223,7 +282,7 @@ class Store:
         tmp.replace(self.path)
 
 
-def check_solution(repo, case, workspace, python, timeout):
+def check_solution(repo, case, workspace, runner, timeout):
     """Return (still failing targets, tests the player broke).
 
     Runs on a copy with the original tests restored, so editing the tests
@@ -234,6 +293,6 @@ def check_solution(repo, case, workspace, python, timeout):
         shutil.copytree(workspace, tree, symlinks=True, ignore=shutil.ignore_patterns(
             ".git", ".venv", "venv", "node_modules", "__pycache__"))
         plant_tests(repo, case, tree)
-        results = run_tests(python, tree, case["test_modules"], timeout)
+        results = runner.run(tree, case["test_modules"], timeout)
     return ([t for t in case["targets"] if results.get(t) != "pass"],
             [t for t in case["guards"] if results.get(t) != "pass"])

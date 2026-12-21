@@ -102,7 +102,7 @@ function Install-Coldcase {
     }
     if (($env:Path -split ';') -notcontains $bin) { $env:Path = "$env:Path;$bin" }
     Write-Host
-    Write-Host 'Try it inside a Python project: ' -NoNewline
+    Write-Host 'Try it inside one of your projects: ' -NoNewline
     Write-Host 'coldcase scan' -ForegroundColor Cyan
     Write-Host
 }

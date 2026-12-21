@@ -124,7 +124,7 @@ main() {
     done_ "Installed $version to $bin/coldcase"
     "$bin/coldcase" dashboard --restart-if-installed 2>/dev/null || true
     add_to_path "$bin"
-    printf '\nTry it inside a Python project: %scoldcase scan%s\n\n' "$cyan" "$off"
+    printf '\nTry it inside one of your projects: %scoldcase scan%s\n\n' "$cyan" "$off"
 }
 
 main

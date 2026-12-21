@@ -1,0 +1,70 @@
+{
+  "name": "coldcase",
+  "displayName": "Coldcase",
+  "description": "Solve your codebase's old bugs as detective cases, without leaving the editor",
+  "version": "0.5.0",
+  "publisher": "beatsbytrobi",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/BeatsByTrobi/coldcase.git", "directory": "vscode" },
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Education", "Testing", "Other"],
+  "main": "./extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "extensionKind": ["workspace"],
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": false, "description": "Coldcase runs the project's code and tests." },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "configuration": {
+      "title": "Coldcase",
+      "properties": {
+        "coldcase.path": {
+          "type": "string",
+          "default": "coldcase",
+          "scope": "machine",
+          "description": "The coldcase command, or the full path to it"
+        }
+      }
+    },
+    "viewsContainers": {
+      "activitybar": [{ "id": "coldcase", "title": "Coldcase", "icon": "media/folder.svg" }]
+    },
+    "views": {
+      "coldcase": [{ "id": "coldcase.cases", "name": "Cases", "contextualTitle": "Coldcase", "icon": "media/folder.svg" }]
+    },
+    "viewsWelcome": [
+      { "view": "coldcase.cases", "when": "coldcase.state == 'empty'", "contents": "No cases yet. Coldcase looks through this project's git history for bugs you can solve again.\n[Find cases](command:coldcase.scan)\nThis runs the project's old code and tests, so only do it in projects you trust." },
+      { "view": "coldcase.cases", "when": "coldcase.state == 'missing'", "contents": "The coldcase command isn't installed, or it's older than 0.6.0.\n[How to install it](https://github.com/BeatsByTrobi/coldcase#install)\n[Try again](command:coldcase.refresh)" },
+      { "view": "coldcase.cases", "when": "coldcase.state == 'none'", "contents": "Open a folder that is a git project to see its cases.\n[Try again](command:coldcase.refresh)" }
+    ],
+    "commands": [
+      { "command": "coldcase.scan", "title": "Find Cases", "category": "Coldcase", "icon": "$(search)" },
+      { "command": "coldcase.refresh", "title": "Refresh Cases", "category": "Coldcase", "icon": "$(refresh)" },
+      { "command": "coldcase.open", "title": "Open Case", "category": "Coldcase", "icon": "$(folder-opened)" },
+      { "command": "coldcase.accuse", "title": "Accuse a Suspect", "category": "Coldcase", "icon": "$(law)" },
+      { "command": "coldcase.hint", "title": "Get a Hint", "category": "Coldcase", "icon": "$(lightbulb)" },
+      { "command": "coldcase.solve", "title": "Check My Fix", "category": "Coldcase", "icon": "$(check)" },
+      { "command": "coldcase.reveal", "title": "Give Up and Show the Fix", "category": "Coldcase" }
+    ],
+    "menus": {
+      "view/title": [
+        { "command": "coldcase.solve", "when": "view == coldcase.cases && coldcase.onCase", "group": "navigation@1" },
+        { "command": "coldcase.hint", "when": "view == coldcase.cases && coldcase.onCase", "group": "navigation@2" },
+        { "command": "coldcase.accuse", "when": "view == coldcase.cases && coldcase.onCase", "group": "navigation@3" },
+        { "command": "coldcase.refresh", "when": "view == coldcase.cases", "group": "navigation@4" },
+        { "command": "coldcase.scan", "when": "view == coldcase.cases", "group": "more@1" },
+        { "command": "coldcase.reveal", "when": "view == coldcase.cases && coldcase.onCase", "group": "more@2" }
+      ],
+      "view/item/context": [
+        { "command": "coldcase.open", "when": "view == coldcase.cases && viewItem == case", "group": "inline" }
+      ],
+      "commandPalette": [
+        { "command": "coldcase.accuse", "when": "coldcase.onCase" },
+        { "command": "coldcase.hint", "when": "coldcase.onCase" },
+        { "command": "coldcase.solve", "when": "coldcase.onCase" },
+        { "command": "coldcase.reveal", "when": "coldcase.onCase" }
+      ]
+    }
+  }
+}

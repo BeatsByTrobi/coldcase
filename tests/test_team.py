@@ -143,3 +143,23 @@ def test_a_trail_survives_a_missing_commit(repo, capsys):
     (folder / "old.json").write_text(json.dumps({"name": "Old", "cases": [{"sha": "a" * 40}]}))
     assert main(["trail", "start", "old", "--python", sys.executable]) == 2
     assert "git fetch" in capsys.readouterr().out
+
+
+def test_json_list_never_names_the_culprit(repo, monkeypatch, capsys):
+    capsys.readouterr()
+    assert main(["list", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["cases"] == []
+    open_case(repo, monkeypatch)
+    capsys.readouterr()
+    assert main(["list", "--json"]) == 0
+    text = capsys.readouterr().out
+    data = json.loads(text)
+    assert data["current"] == 1 and data["cases"][0]["status"] == "open"
+    assert set(data["cases"][0]["suspects"]) == {"shop.py", "till.py"}
+    assert "source" not in text and "functions" not in text and state(repo)["1"]["sha"] not in text
+
+
+def test_the_extension_has_the_same_version():
+    from coldcase import __version__
+    package = Path(__file__).parent.parent / "vscode/package.json"
+    assert json.loads(package.read_text(encoding="utf-8"))["version"] == __version__

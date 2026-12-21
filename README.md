@@ -107,8 +107,10 @@ Your case folders stay in `~/.coldcase` until you delete them.
 
 ## Quick start
 
-1. Go to a Python project that uses pytest, and activate its virtual environment.
-   The project's dependencies and pytest need to be installed there.
+1. Go to a project with its dependencies installed. Coldcase works with:
+   - **Python**, tested with pytest. Activate the project's virtual environment first.
+   - **JavaScript and TypeScript**, tested with Jest or Vitest. Run `npm install` first,
+     or whatever the project uses.
 2. Find some cases:
 
    ```bash
@@ -126,6 +128,18 @@ Your case folders stay in `~/.coldcase` until you delete them.
    ```bash
    coldcase solve
    ```
+
+## VS Code
+
+Play without leaving the editor: open a case, accuse a suspect, get hints and check
+your fix from the side bar.
+
+<img src="./.github/screenshots/vscode.png" alt="A case open in VS Code, with its suspects in the side bar" width="100%">
+
+Install Coldcase first. Then download `coldcase-vscode.vsix` from the
+[latest release](https://github.com/BeatsByTrobi/coldcase/releases/latest), open the
+Extensions view in VS Code, choose **Install from VSIX** in its menu and pick the file.
+[More about the extension](vscode/README.md).
 
 ## Dashboard
 
@@ -260,7 +274,7 @@ the internet.
 | --- | --- |
 | `coldcase` | Show the home screen |
 | `coldcase scan` | Find playable bugs in the git history |
-| `coldcase list` | Show your cases, total score and rank |
+| `coldcase list [--json]` | Show your cases, total score and rank |
 | `coldcase open [number]` | Start a case; without a number, the easiest new one |
 | `coldcase accuse FILE` | Name the culprit before any hints, for bonus points |
 | `coldcase hint` | Get the next hint |
@@ -369,6 +383,10 @@ Coldcase is using the wrong Python. Activate the project's virtual environment, 
 pass `--python`. It looks for an active environment first, then a `.venv` or `venv`
 folder in the project.
 
+**`Jest or Vitest is not installed ...`**
+Install the project's dependencies, so that there is a `node_modules` folder next to its
+`package.json`. Coldcase uses the Jest or Vitest in there.
+
 **No cases found**
 Run `coldcase scan -v` to see why commits were skipped. Common reasons are fixes
 without a test, and old commits that need older dependencies. `--max-checks`
@@ -383,7 +401,8 @@ you pipe the output somewhere.
 
 ## Limits
 
-- It only works with Python projects that use pytest.
+- It works with pytest, Jest and Vitest. Other test tools aren't supported yet.
+- JavaScript monorepos only work if the root `node_modules` has everything the tests need.
 - The fix and its test must be in the same commit.
 - Projects with compiled extensions or generated code may not work.
 - Difficulty is a rough guess based on the size of the fix.
@@ -408,20 +427,27 @@ pytest
 
 On Windows, activate with `.venv\Scripts\activate` instead.
 
+Two groups of tests need more tools. To run the JavaScript ones, set `COLDCASE_JS` to a
+folder with `jest` and `vitest` folders in it, each with that tool installed by npm. To
+play a case in a real VS Code, install `@vscode/test-electron` and run
+`node vscode/test/run.js`. GitHub runs both for every change.
+
 The public website is in [`website/`](website/). It is plain HTML and CSS, separate
 from the dashboard.
 
 <details>
 <summary>Making a release</summary>
 
-Change `__version__` in `src/coldcase/__init__.py` and push it to `main`. GitHub runs
+Change `__version__` in `src/coldcase/__init__.py` and `version` in
+`vscode/package.json`, and push it to `main`. GitHub runs
 the tests, builds the files and publishes the release.
 
 </details>
 
 ## Credits
 
-Coldcase stands on [git](https://git-scm.com/) and [pytest](https://pytest.org/).
+Coldcase stands on [git](https://git-scm.com/), [pytest](https://pytest.org/), [Jest](https://jestjs.io/) and
+[Vitest](https://vitest.dev/).
 
 ## License
 

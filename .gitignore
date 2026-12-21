@@ -5,3 +5,6 @@ __pycache__/
 build/
 dist/
 *.zip
+.vscode-test/
+node_modules/
+*.vsix

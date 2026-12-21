@@ -13,7 +13,7 @@ from . import __version__, auth, dashboard, progress, projects, service, trails,
 from .cases import (ACCUSE_BONUS, PAR_MINUTES, Store, accuse, candidate, candidates,
                     check_solution, plant_tests, score, verify)
 from .gitrepo import GitError, Repo, init_workspace
-from .runner import RunError, check_pytest, find_python
+from .runner import RunError, find_runner, find_runners, link_modules
 
 MARKER = "coldcase.json"  # inside the workspace's .git
 LEVELS = {1: ("easy", "green"), 2: ("medium", "yellow"), 3: ("hard", "red")}
@@ -74,19 +74,24 @@ def active_case(store, number, current):
     return int(number), case
 
 
+def add_case(store, case, runner):
+    if runner.kind == "python":
+        store.data["python"] = runner.python
+    return store.add(case)
+
+
 def cmd_scan(args):
     repo, store, current = context()
     if current:
         raise UserError("You're inside a case. Run scan from the original project.")
-    python = find_python(repo.root, args.python or store.data["python"])
-    check_pytest(python)
+    runners = find_runners(repo.root, args.python, store.data["python"])
     projects.remember(repo.root)
     known = {c["sha"] for c in store.cases.values()}
     found, checked, rejected = 0, 0, Counter()
     print(ui.paint(f"Searching the archives of {repo.root.name}...", "bold") + "\n")
     with ui.Spinner() as spinner:
         spinner.text = "Reading the git history"
-        for cand in candidates(repo):
+        for cand in candidates(repo, tuple(runners)):
             if found >= args.limit or checked >= args.max_checks:
                 break
             if cand["sha"] in known:
@@ -95,7 +100,7 @@ def cmd_scan(args):
             subject = ui.clean(cand["message"].splitlines()[0])
             spinner.text = f"Commit {checked}, {found} found: {subject}"
             try:
-                case = verify(repo, cand, python, args.timeout)
+                case = verify(repo, cand, runners[cand["kind"]], args.timeout)
             except (RunError, GitError) as err:
                 rejected[str(err)] += 1
                 if args.verbose:
@@ -103,8 +108,7 @@ def cmd_scan(args):
                                            "dim"))
                 continue
             found += 1
-            store.data["python"] = python
-            number = store.add(case)
+            number = add_case(store, case, runners[case["kind"]])
             spinner.print(f"  {tag(number)} {pips(case)} {case['title']}")
     if found:
         print()
@@ -115,12 +119,21 @@ def cmd_scan(args):
         print()
         ui.tip(f"Run {ui.command('coldcase open')} to start.")
     elif not checked:
-        print("No new small fix commits that also changed a pytest file.")
+        print("No new small fix commits that also changed a test.")
     return 0 if found else 1
 
 
 def cmd_list(args):
-    _, store, _ = context()
+    repo, store, current = context()
+    if args.json:
+        # For editors and scripts. Only what a player may know: never the culprit.
+        keys = ("title", "status", "difficulty", "brief", "suspects", "targets", "hints",
+                "accused", "accusation", "score", "workspace", "debrief", "note")
+        print(json.dumps({"project": str(repo.root), "current": current, "cases": [
+            {"number": int(n), "par": PAR_MINUTES[c["difficulty"]],
+             **{k: c[k] for k in keys if c.get(k) is not None}}
+            for n, c in store.cases.items()]}))
+        return 0
     if not store.cases:
         raise UserError("No cases on file. Run `coldcase scan` first.")
     total = solved = 0
@@ -175,6 +188,10 @@ def cmd_open(args):
     repo.export(case["parent"], space)
     plant_tests(repo, case, space)
     init_workspace(space)
+    if case.get("kind") == "js":  # after the first commit, so git never looks inside
+        with open(space / ".git" / "info" / "exclude", "a", encoding="utf-8") as exclude:
+            exclude.write("node_modules\n")
+        link_modules(repo.root, space)
     (space / ".git" / MARKER).write_text(
         json.dumps({"repo": str(repo.root), "case": number}), encoding="utf-8")
     case["workspace"] = str(space)
@@ -272,11 +289,11 @@ def cmd_solve(args):
     if not Path(case["workspace"]).exists():
         raise UserError(f"The case folder is gone. Run `coldcase open {number} --restart`.")
     minutes = (time.time() - case["opened_at"]) / 60
-    python = find_python(repo.root, args.python or store.data["python"])
+    runner = find_runner(case.get("kind", "python"), repo.root, args.python, store.data["python"])
     try:
         with ui.Spinner() as spinner:
             spinner.text = "Checking your theory against the evidence"
-            failing, broken = check_solution(repo, case, case["workspace"], python, args.timeout)
+            failing, broken = check_solution(repo, case, case["workspace"], runner, args.timeout)
     except RunError as err:
         raise UserError(f"Couldn't run the tests ({err}). Is there a syntax error in your fix?")
     first_time = case["status"] == "open"
@@ -476,17 +493,16 @@ def start_trail(repo, store, trail, args):
         if case and case["status"] in progress.CLOSED:
             continue
         if not case:
-            python = find_python(repo.root, args.python or store.data["python"])
-            check_pytest(python)
+            runners = find_runners(repo.root, args.python, store.data["python"])
             projects.remember(repo.root)
             try:
                 with ui.Spinner() as spinner:
                     spinner.text = f"Preparing case {position} of {len(trail['steps'])}"
                     found = repo.commit(step["sha"])
-                    cand = found and candidate(repo, *found)
+                    cand = found and candidate(repo, *found, tuple(runners))
                     if not cand:
                         raise RunError("that commit can't be a case")
-                    case = verify(repo, cand, python, args.timeout)
+                    case = verify(repo, cand, runners[cand["kind"]], args.timeout)
             except GitError:
                 ui.tip(f"Skipped case {position}: its commit isn't in your copy. Try `git fetch`.")
                 skipped += 1
@@ -495,8 +511,7 @@ def start_trail(repo, store, trail, args):
                 ui.tip(f"Skipped case {position}: {err}.")
                 skipped += 1
                 continue
-            store.data["python"] = python
-            number = store.add(case)
+            number = add_case(store, case, runners[case["kind"]])
         if step["note"]:
             case["note"] = ui.clean(step["note"])[:1000]
             store.save()
@@ -631,7 +646,7 @@ def cmd_home(args):
                        ("dashboard", "search your cases in a web app")):
         print(f"  {ui.command(f'coldcase {name:<9}')} {text}")
     print()
-    ui.tip(f"New here? Go to a Python project and run {ui.command('coldcase scan')}.")
+    ui.tip(f"New here? Go to one of your projects and run {ui.command('coldcase scan')}.")
     return 0
 
 
@@ -670,7 +685,8 @@ def build_parser():
     p.add_argument("--limit", type=int, default=5, help="stop after this many new cases")
     p.add_argument("--max-checks", type=int, default=50, help="most commits to test")
     p.add_argument("-v", "--verbose", action="store_true", help="say why commits are skipped")
-    add("list", cmd_list, "show all cases and your score", case=False)
+    p = add("list", cmd_list, "show all cases and your score", case=False)
+    p.add_argument("--json", action="store_true", help="print the cases as JSON, for other tools")
     p = add("open", cmd_open, "start a case (the easiest new one by default)")
     p.add_argument("--dir", help="folder to create the case in (default ~/.coldcase/<project>)")
     p.add_argument("--restart", action="store_true", help="discard your changes and start over")
