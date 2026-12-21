@@ -126,12 +126,12 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' -d "username=admin&password=$COLDCASE_PASSWORD" http://localhost:8420/login)" = 303
       - name: Accounts survive a new container
         run: |
-          in() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+          status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
           curl -s -o /dev/null -c jar -d "username=admin&password=$COLDCASE_PASSWORD" http://localhost:8420/login
-          test "$(in -b jar -d 'username=sam&password=another long one' http://localhost:8420/admin/add)" = 303
+          test "$(status -b jar -d 'username=sam&password=another long one' http://localhost:8420/admin/add)" = 303
           docker compose up -d --force-recreate
           sleep 5
-          test "$(in -d 'username=sam&password=another long one' http://localhost:8420/login)" = 303
+          test "$(status -d 'username=sam&password=another long one' http://localhost:8420/login)" = 303
       - run: docker compose logs
         if: always()
 
