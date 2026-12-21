@@ -109,6 +109,14 @@ jobs:
         with:
           persist-credentials: false
       - run: python scripts/build.py
+      - name: Set up winget, which this image lacks but normal PCs have
+        shell: pwsh
+        run: |
+          Set-PSRepository PSGallery -InstallationPolicy Trusted
+          Install-Module Microsoft.WinGet.Client -Force
+          Repair-WinGetPackageManager -Latest -Force
+          Get-Command winget | Format-List Source
+          winget --version
       - name: Remove git and Python, then install
         shell: powershell
         run: |
