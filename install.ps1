@@ -1,9 +1,33 @@
-# Installs the `coldcase` command on Windows. Run it again to update.
+# Installs the `coldcase` command on Windows, plus git and Python if they are
+# missing. Run it again to update.
 #
 #   COLDCASE_BIN  folder to install into (default %LOCALAPPDATA%\Programs\coldcase)
 #   COLDCASE_URL  where to download from (for testing)
 #
 # Uses throw, never exit: under `irm | iex`, exit would close the user's window.
+
+function Find-Python {
+    # The Microsoft Store puts a fake python.exe on PATH, so run it to be sure.
+    foreach ($try in 'py -3', 'python') {
+        $exe, $rest = $try -split ' '
+        if (-not (Get-Command $exe -ErrorAction SilentlyContinue)) { continue }
+        try {
+            $ok = & $exe @rest -c 'import sys; print(sys.version_info >= (3, 9))' 2>$null
+            if ("$ok".Trim() -eq 'True') { return $try }
+        } catch { }
+    }
+}
+
+function Install-Missing($name, $id, $page) {
+    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+        throw "coldcase: $name is required. Install it from $page, open a new window, then try again."
+    }
+    Write-Host "$name is missing. Installing it with winget (Windows may ask for permission)..."
+    winget install --exact --id $id --source winget --silent --accept-package-agreements --accept-source-agreements | Out-Host
+    # This window still has the old PATH, so add what the install put there.
+    $saved = foreach ($scope in 'Machine', 'User') { [Environment]::GetEnvironmentVariable('Path', $scope) }
+    $env:Path = (@($env:Path) + $saved | Where-Object { $_ }) -join ';'
+}
 
 function Install-Coldcase {
     $ErrorActionPreference = 'Stop'
@@ -16,21 +40,18 @@ function Install-Coldcase {
     if (-not $bin) { $bin = Join-Path $env:LOCALAPPDATA 'Programs\coldcase' }
 
     if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
-        throw 'coldcase: git is required. Run "winget install Git.Git", open a new window, then try again.'
+        Install-Missing 'git' 'Git.Git' 'https://git-scm.com/downloads/win'
+        if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+            throw 'coldcase: git did not install. Install it from https://git-scm.com/downloads/win, open a new window, then try again.'
+        }
     }
-
-    # The Microsoft Store puts a fake python.exe on PATH, so run it to be sure.
-    $python = $null
-    foreach ($try in 'py -3', 'python') {
-        $exe, $rest = $try -split ' '
-        if (-not (Get-Command $exe -ErrorAction SilentlyContinue)) { continue }
-        try {
-            $ok = & $exe @rest -c 'import sys; print(sys.version_info >= (3, 9))' 2>$null
-            if ("$ok".Trim() -eq 'True') { $python = $try; break }
-        } catch { }
-    }
+    $python = Find-Python
     if (-not $python) {
-        throw 'coldcase: Python 3.9 or newer is required. Run "winget install Python.Python.3.13", open a new window, then try again.'
+        Install-Missing 'Python' 'Python.Python.3.13' 'https://www.python.org/downloads/'
+        $python = Find-Python
+        if (-not $python) {
+            throw 'coldcase: Python did not install. Install it from https://www.python.org/downloads/, open a new window, then try again.'
+        }
     }
 
     New-Item -ItemType Directory -Force -Path $bin | Out-Null

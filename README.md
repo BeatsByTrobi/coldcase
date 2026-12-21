@@ -54,22 +54,21 @@ Compare with the original fix? [Y/n]
 
 ## Install
 
-You need [git](https://git-scm.com/downloads) and
-[Python](https://www.python.org/downloads/) 3.9 or newer.
-
 **Linux and macOS**
 
 ```bash
-curl -fsSL https://github.com/BeatsByTrobi/coldcase/releases/latest/download/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/BeatsByTrobi/coldcase/main/install.sh | sh
 ```
 
 **Windows (PowerShell)**
 
 ```powershell
-irm https://github.com/BeatsByTrobi/coldcase/releases/latest/download/install.ps1 | iex
+irm https://raw.githubusercontent.com/BeatsByTrobi/coldcase/main/install.ps1 | iex
 ```
 
-This adds a `coldcase` command that works in any folder. If your terminal can't
+This adds a `coldcase` command that works in any folder. It also installs git and
+Python if you don't have them, using `winget` on Windows and your system's package
+manager on Linux and macOS. You may be asked for permission or your password. If your terminal can't
 find it, open a new one. To update, run the same line again.
 
 > [!NOTE]

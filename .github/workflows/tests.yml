@@ -75,3 +75,58 @@ jobs:
           if ($LASTEXITCODE -ne 2) { throw 'exit code was lost' }
           Stop-Process $server
           exit 0
+
+  bare-linux:
+    name: Installer without git or Python, ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["debian:stable", "fedora:latest", "alpine:latest", "archlinux:latest", "opensuse/tumbleweed:latest"]
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 scripts/build.py
+      - name: Install in a bare container
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory dist &
+          sleep 3
+          docker run --rm --network host -v "$PWD/dist:/dist:ro" -e COLDCASE_URL=http://127.0.0.1:8765 "${{ matrix.image }}" sh -ec '
+            if command -v git || command -v python3; then echo "not a bare image"; exit 1; fi
+            if command -v pacman; then pacman -Sy; fi
+            sh /dist/install.sh
+            git --version
+            coldcase --version'
+
+  bare-windows:
+    name: Installer without git or Python, Windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      COLDCASE_URL: http://127.0.0.1:8765
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: python scripts/build.py
+      - name: Remove git and Python, then install
+        shell: powershell
+        run: |
+          $real = (Get-Command python).Source
+          $server = Start-Process $real -ArgumentList '-m http.server 8765 --bind 127.0.0.1 --directory dist' -PassThru
+          Start-Sleep 3
+          Start-Process 'C:\Program Files\Git\unins000.exe' -ArgumentList '/VERYSILENT /NORESTART' -Wait
+          Get-Command py -All -ErrorAction SilentlyContinue | ForEach-Object { Rename-Item $_.Source 'py-hidden.exe' }
+          $drop = { param($p) ($p -split ';' | Where-Object { $_ -and -not (Test-Path (Join-Path $_ 'python.exe')) -and -not (Test-Path (Join-Path $_ 'git.exe')) }) -join ';' }
+          foreach ($scope in 'Machine', 'User') {
+            [Environment]::SetEnvironmentVariable('Path', (& $drop ([Environment]::GetEnvironmentVariable('Path', $scope))), $scope)
+          }
+          $env:Path = & $drop $env:Path
+          foreach ($c in 'git', 'python', 'py') { if (Get-Command $c -ErrorAction SilentlyContinue) { throw "$c is still here" } }
+          irm "$env:COLDCASE_URL/install.ps1" | iex
+          git --version
+          coldcase --version
+          if ($LASTEXITCODE -ne 0) { throw 'coldcase did not run' }
+          Get-Content "$env:LOCALAPPDATA\Programs\coldcase\coldcase.cmd"
+          Stop-Process $server
+          exit 0

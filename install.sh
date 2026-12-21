@@ -1,5 +1,6 @@
 #!/bin/sh
-# Installs the `coldcase` command on Linux and macOS. Run it again to update.
+# Installs the `coldcase` command on Linux and macOS, plus git and Python if
+# they are missing. Run it again to update.
 #
 #   COLDCASE_BIN  folder to install into (default ~/.local/bin, or
 #                /usr/local/bin when run as root)
@@ -31,15 +32,68 @@ add_to_path() {
     echo "Open a new terminal before you use it."
 }
 
+has() {
+    found="$(command -v "$1" 2>/dev/null)" || return 1
+    # macOS ships stand-ins that only offer to install the real tools.
+    case "$(uname):$found" in Darwin:/usr/bin/*) xcode-select -p >/dev/null 2>&1 ;; esac
+}
+
+has_python() {
+    has python3 && python3 -c 'import sys; sys.exit(sys.version_info < (3, 9))' 2>/dev/null
+}
+
+as_root() {
+    if [ "$(id -u)" = 0 ]; then
+        "$@" </dev/null
+    elif command -v sudo >/dev/null 2>&1; then
+        echo "Running: sudo $*"
+        sudo "$@" </dev/null
+    else
+        fail "administrator rights are needed. Run this as root, then try again: $*"
+    fi
+}
+
+install_missing() {
+    need=""
+    has git || need="$need git"
+    has_python || need="$need python3"
+    has curl || has wget || need="$need curl"
+    [ -n "$need" ] || return 0
+    echo "Missing:$need. Installing..."
+
+    # $need is a list of words, so it is left unquoted on purpose.
+    # shellcheck disable=SC2086
+    if [ "$(uname)" = Darwin ]; then
+        if has brew; then
+            brew install $need </dev/null
+        else
+            xcode-select --install 2>/dev/null || true
+            fail "finish installing Apple's developer tools in the window that opened, then run this again."
+        fi
+    elif has apt-get; then
+        as_root apt-get update -q
+        as_root env DEBIAN_FRONTEND=noninteractive apt-get install -yq $need
+    elif has dnf; then as_root dnf install -y $need
+    elif has yum; then as_root yum install -y $need
+    elif has pacman; then
+        # Arch calls it "python".
+        as_root pacman -S --needed --noconfirm $(echo "$need" | sed 's/python3/python/')
+    elif has zypper; then as_root zypper --non-interactive install $need
+    elif has apk; then as_root apk add $need
+    else fail "no known package manager. Install these yourself, then run this again:$need"
+    fi
+
+    has git || fail "git did not install. Install it yourself, then run this again."
+    has_python || fail "Python 3.9 or newer is required, and your system's package is missing or older."
+}
+
 # Everything runs from main, so a half-downloaded script does nothing.
 main() {
     url="${COLDCASE_URL:-https://github.com/BeatsByTrobi/coldcase/releases/latest/download}"
     if [ "$(id -u)" = 0 ]; then bin=/usr/local/bin; else bin="$HOME/.local/bin"; fi
     bin="${COLDCASE_BIN:-$bin}"
 
-    command -v git >/dev/null 2>&1 || fail "git is required. Install it, then run this again."
-    python3 -c 'import sys; sys.exit(sys.version_info < (3, 9))' 2>/dev/null ||
-        fail "Python 3.9 or newer is required. Install python3, then run this again."
+    install_missing
 
     mkdir -p "$bin"
     # Same folder as the target, so the final mv is atomic.
