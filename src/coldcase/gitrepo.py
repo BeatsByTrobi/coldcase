@@ -43,7 +43,8 @@ class Repo:
         return list(zip(parts[0::2], parts[1::2]))
 
     def diff(self, old, new, paths, context=3):
-        return self.git("diff", "--no-renames", "--no-ext-diff", "--no-color",
+        return self.git("diff", "--no-renames", "--no-ext-diff", "--no-textconv",
+                        "--no-color",
                         f"-U{context}", old, new, "--", *paths)
 
     def changed_lines(self, old, new, path):

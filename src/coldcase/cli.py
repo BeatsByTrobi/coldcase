@@ -4,11 +4,12 @@ import json
 import os
 import shutil
 import sys
+import threading
 import time
 from collections import Counter
 from pathlib import Path
 
-from . import __version__, ui
+from . import __version__, auth, dashboard, projects, service, ui
 from .cases import PAR_MINUTES, Store, candidates, check_solution, plant_tests, score, verify
 from .gitrepo import GitError, Repo, init_workspace
 from .runner import RunError, check_pytest, find_python
@@ -79,6 +80,7 @@ def cmd_scan(args):
         raise UserError("You're inside a case. Run scan from the original project.")
     python = find_python(repo.root, args.python or store.data["python"])
     check_pytest(python)
+    projects.remember(repo.root)
     known = {c["sha"] for c in store.cases.values()}
     found, checked, rejected = 0, 0, Counter()
     print(ui.paint(f"Searching the archives of {repo.root.name}...", "bold") + "\n")
@@ -303,6 +305,99 @@ def show_fix(repo, case):
             print(ui.paint(line, color) if color else line)
 
 
+def projects_in(folders):
+    """Scanned projects directly inside these folders."""
+    return [str(p) for folder in folders for p in sorted(Path(folder).glob("*"))
+            if (p / ".git" / "coldcase" / "cases.json").is_file()]
+
+
+def manage_app(args):
+    """The --install family of options. Returns None if none was used."""
+    if args.uninstall:
+        removed = service.uninstall()
+        ui.ok("Removed the background app." if removed else "The background app isn't installed.")
+        return 0
+    if args.restart_if_installed:
+        if service.installed():
+            service.stop()
+            service.start()
+            ui.ok("Restarted the dashboard.")
+        return 0
+    if args.status:
+        print("installed" if service.installed() else "not installed")
+        return 0
+    if not args.install:
+        return None
+    if args.host != "127.0.0.1" or args.cert or args.key or args.behind_proxy or args.allow_http:
+        raise UserError("--install serves this computer only. Use Docker or run "
+                        "`coldcase dashboard` yourself to reach it from elsewhere.")
+    # The background copy can't ask for a password, so settle it now.
+    record = auth.load_record()
+    if os.environ.get("COLDCASE_PASSWORD"):
+        auth.save(record)
+    service.install(args.port)
+    ui.ok(f"Installed. Your dashboard is at {ui.command(f'http://127.0.0.1:{args.port}')}")
+    ui.tip("It starts by itself when you log in.")
+    ui.tip(f"Remove it with {ui.command('coldcase dashboard --uninstall')}.")
+    return 0
+
+
+def watch_for_stop(server):
+    """Windows has no service manager to stop us, so watch for a file."""
+    service.stop_file().unlink(missing_ok=True)  # left over from last time
+
+    def wait():
+        while not service.stop_file().exists():
+            time.sleep(0.5)
+        server.shutdown()
+    threading.Thread(target=wait, daemon=True).start()
+
+
+def cmd_dashboard(args):
+    if args.set_password:
+        auth.ask_password()
+        ui.ok("Password saved. Restart a running dashboard to use it.")
+        return 0
+    extra = [str(Repo(Path(path)).root) for path in args.project or []]
+    try:
+        extra.append(str(context()[0].root))  # the project you're standing in
+    except (GitError, UserError, OSError):
+        pass
+    for root in extra:
+        projects.remember(root)
+    done = manage_app(args)
+    if done is not None:
+        return done
+
+    def known():  # re-read, so new scans appear without a restart
+        return list(dict.fromkeys(projects.load() + extra + projects_in(args.projects_in or [])))
+
+    try:
+        server = dashboard.create(
+            auth.Guard(auth.load_record()), known, args.host, args.port, args.cert, args.key,
+            args.allow_host or [], args.behind_proxy, args.allow_http)
+    except (ValueError, auth.AuthError) as err:
+        raise UserError(str(err))
+    except OSError as err:
+        raise UserError(f"can't listen on {args.host} port {args.port}: {err}. Try --port.")
+    scheme = "https" if args.cert else "http"
+    host = f"[{args.host}]" if ":" in args.host else args.host
+    if args.host in ("0.0.0.0", "::"):
+        host = args.allow_host[0]
+    ui.ok(f"Dashboard running at {ui.command(f'{scheme}://{host}:{server.server_port}')}")
+    ui.tip("Press Ctrl+C to stop.")
+    sys.stdout.flush()
+    if args.service and sys.platform == "win32":
+        watch_for_stop(server)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nStopped.")
+    finally:
+        server.server_close()
+    return 0
+
+
 def cmd_home(args):
     ui.logo()
     print(ui.paint("Solve your codebase's old bugs as detective cases.", "dim")
@@ -310,8 +405,9 @@ def cmd_home(args):
     for name, text in (("scan", "find playable bugs in this project"),
                        ("list", "show your cases, score and rank"),
                        ("open", "start a case"), ("hint", "get the next hint"),
-                       ("solve", "check your fix"), ("reveal", "show the original fix")):
-        print(f"  {ui.command(f'coldcase {name:<8}')} {text}")
+                       ("solve", "check your fix"), ("reveal", "show the original fix"),
+                       ("dashboard", "search your cases in a web app")):
+        print(f"  {ui.command(f'coldcase {name:<9}')} {text}")
     print()
     ui.tip(f"New here? Go to a Python project and run {ui.command('coldcase scan')}.")
     return 0
@@ -360,10 +456,37 @@ def build_parser():
     add("solve", cmd_solve, "check your fix", runs=True)
     p = add("reveal", cmd_reveal, "show the original fix")
     p.add_argument("--yes", action="store_true", help="give up on an unsolved case")
+    p = add("dashboard", cmd_dashboard, "search your cases in a password-protected web app",
+            case=False)
+    p.add_argument("--install", action="store_true",
+                   help="run in the background and start when you log in")
+    p.add_argument("--uninstall", action="store_true", help="remove the background app")
+    p.add_argument("--status", action="store_true", help="say whether it is installed")
+    p.add_argument("--set-password", action="store_true", help="change the password and exit")
+    p.add_argument("--port", type=int, default=8420, help="port to listen on (default 8420)")
+    p.add_argument("--host", default="127.0.0.1",
+                   help="address to listen on (default 127.0.0.1, this computer only)")
+    p.add_argument("--project", action="append", metavar="FOLDER", help="also show this project")
+    p.add_argument("--projects-in", action="append", metavar="FOLDER",
+                   help="show every scanned project inside this folder")
+    p.add_argument("--cert", help="TLS certificate file, to serve HTTPS")
+    p.add_argument("--key", help="TLS private key file")
+    p.add_argument("--allow-host", action="append", metavar="NAME",
+                   help="a host name you will browse to")
+    p.add_argument("--behind-proxy", action="store_true",
+                   help="a reverse proxy in front handles HTTPS")
+    p.add_argument("--allow-http", action="store_true",
+                   help="plain HTTP beyond this computer (only if something else protects it)")
+    p.add_argument("--service", action="store_true", help=argparse.SUPPRESS)
+    p.add_argument("--restart-if-installed", action="store_true", help=argparse.SUPPRESS)
     return parser
 
 
 def main(argv=None):
+    # A windowless Python on Windows has no output streams at all.
+    for name in ("stdout", "stderr"):
+        if getattr(sys, name) is None:
+            setattr(sys, name, open(os.devnull, "w"))
     for stream in (sys.stdout, sys.stderr):  # █ and ★ on legacy Windows consoles
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")
@@ -376,7 +499,7 @@ def main(argv=None):
     except BrokenPipeError:  # e.g. `coldcase reveal | head`
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         return 141
-    except (UserError, GitError, RunError) as err:
+    except (UserError, GitError, RunError, auth.AuthError, service.ServiceError) as err:
         ui.error(str(err))
         return 2
     except KeyboardInterrupt:

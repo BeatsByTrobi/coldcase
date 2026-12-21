@@ -59,6 +59,40 @@ jobs:
           curl -fsSL "$COLDCASE_URL/install.sh" | sh
           curl -fsSL "$COLDCASE_URL/install.sh" | sh
           "$HOME/.local/bin/coldcase" --version
+      - name: Install the dashboard app, reach it, remove it
+        if: runner.os != 'Windows'
+        env:
+          COLDCASE_PASSWORD: a long test password
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo loginctl enable-linger "$USER"
+            export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+            sleep 3
+          fi
+          "$HOME/.local/bin/coldcase" dashboard --install
+          sleep 4
+          curl -fsS http://127.0.0.1:8420/login | grep -q "dashboard password"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -d "password=$COLDCASE_PASSWORD" http://127.0.0.1:8420/login)" = 303
+          "$HOME/.local/bin/coldcase" dashboard --uninstall
+          sleep 2
+          if curl -s http://127.0.0.1:8420/login; then echo "still running"; exit 1; fi
+      - name: Install the dashboard app, reach it, remove it (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        env:
+          COLDCASE_PASSWORD: a long test password
+        run: |
+          $coldcase = "$env:LOCALAPPDATA\Programs\coldcase\coldcase.cmd"
+          & $coldcase dashboard --install
+          Start-Sleep 5
+          $page = (Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8420/login).Content
+          if ($page -notmatch 'dashboard password') { throw 'no login page' }
+          & $coldcase dashboard --uninstall
+          Start-Sleep 2
+          $alive = $true
+          try { Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8420/login | Out-Null } catch { $alive = $false }
+          if ($alive) { throw 'still running' }
+          exit 0
       - name: Install with irm in Windows PowerShell, twice
         if: runner.os == 'Windows'
         shell: powershell
@@ -75,6 +109,23 @@ jobs:
           if ($LASTEXITCODE -ne 2) { throw 'exit code was lost' }
           Stop-Process $server
           exit 0
+
+  docker:
+    name: Docker app
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      COLDCASE_PASSWORD: a long test password
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose up -d --build
+      - name: Log in
+        run: |
+          sleep 5
+          curl -fsS http://localhost:8420/login | grep -q "dashboard password"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -d "password=$COLDCASE_PASSWORD" http://localhost:8420/login)" = 303
+      - run: docker compose logs
+        if: always()
 
   bare-linux:
     name: Installer without git or Python, ${{ matrix.image }}

@@ -80,6 +80,10 @@ function Install-Coldcase {
     }
     Set-Content -Encoding ascii -Path (Join-Path $bin 'coldcase.cmd') -Value "@$python `"%~dp0coldcase.pyz`" %*"
     Write-Done "Installed $version to $bin"
+    try {
+        $exe, $rest = $python -split ' '
+        & $exe @rest (Join-Path $bin 'coldcase.pyz') dashboard --restart-if-installed
+    } catch { }
 
     # Edit the registry directly: the simple API would expand %VARS% in PATH.
     $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
