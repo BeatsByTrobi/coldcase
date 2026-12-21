@@ -7,8 +7,18 @@
 #   COLDCASE_URL  where to download from (for testing)
 set -eu
 
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ]; then
+    esc="$(printf '\033')"
+    bold="$esc[1m" red="$esc[1;31m" green="$esc[1;32m" cyan="$esc[1;36m" off="$esc[0m"
+else
+    bold="" red="" green="" cyan="" off=""
+fi
+
+step() { printf '%s>%s %s\n' "$cyan" "$off" "$1"; }
+done_() { printf '%s+%s %s\n' "$green" "$off" "$1"; }
+
 fail() {
-    echo "coldcase: $1" >&2
+    printf '%sx coldcase:%s %s\n' "$red" "$off" "$1" >&2
     exit 1
 }
 
@@ -27,9 +37,9 @@ add_to_path() {
     if ! grep -qsF "$line" "$rc"; then
         mkdir -p "$(dirname "$rc")"
         printf '\n# Added by the coldcase installer\n%s\n' "$line" >> "$rc"
-        echo "Added $1 to your PATH in $rc."
+        done_ "Added $1 to your PATH in $rc"
     fi
-    echo "Open a new terminal before you use it."
+    step "Open a new terminal before you use it."
 }
 
 has() {
@@ -46,7 +56,7 @@ as_root() {
     if [ "$(id -u)" = 0 ]; then
         "$@" </dev/null
     elif command -v sudo >/dev/null 2>&1; then
-        echo "Running: sudo $*"
+        step "Running: sudo $*"
         sudo "$@" </dev/null
     else
         fail "administrator rights are needed. Run this as root, then try again: $*"
@@ -59,7 +69,7 @@ install_missing() {
     has_python || need="$need python3"
     has curl || has wget || need="$need curl"
     [ -n "$need" ] || return 0
-    echo "Missing:$need. Installing..."
+    step "Missing:$need. Installing..."
 
     # $need is a list of words, so it is left unquoted on purpose.
     # shellcheck disable=SC2086
@@ -93,7 +103,10 @@ main() {
     if [ "$(id -u)" = 0 ]; then bin=/usr/local/bin; else bin="$HOME/.local/bin"; fi
     bin="${COLDCASE_BIN:-$bin}"
 
+    printf '\n%sCOLDCASE%s  %sSolve your codebase'"'"'s old bugs%s\n\n' "$cyan" "$off" "$bold" "$off"
     install_missing
+    done_ "git and Python are ready"
+    step "Downloading Coldcase..."
 
     mkdir -p "$bin"
     # Same folder as the target, so the final mv is atomic.
@@ -108,9 +121,9 @@ main() {
     chmod 755 "$tmp"
     mv -f "$tmp" "$bin/coldcase"
 
-    echo "Installed $version to $bin/coldcase"
+    done_ "Installed $version to $bin/coldcase"
     add_to_path "$bin"
-    echo "Try it inside a Python project: coldcase scan"
+    printf '\nTry it inside a Python project: %scoldcase scan%s\n\n' "$cyan" "$off"
 }
 
 main

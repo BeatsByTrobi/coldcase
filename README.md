@@ -17,40 +17,19 @@ Use it to:
 
 ## A case from start to finish
 
-This one is a real bug from [Click](https://github.com/pallets/click). The output
-is shortened.
+This is a real bug from [Click](https://github.com/pallets/click).
 
-```text
-$ coldcase scan
-Searching the archives of click...
-  #0001 ★★★ The Mystery of the Option Names Collide After Normalization
-  #0002 ★★☆ The Curious Case of the Missing Envvar Sequence
-  #0003 ★★★ The Curious Case of the Make Default Short Help
+**1. Scan a project for old bugs**
 
-$ coldcase open 2
-CASE #0002: "The Curious Case of the Missing Envvar Sequence"
-Reported:   Fix `show_envvar` output for a sequence or an empty `envvar`
-Evidence:   9 failing test(s)
-Suspects:   src/click/core.py
-            src/click/formatting.py
-            src/click/globals.py
-            src/click/utils.py
-Difficulty: ★★☆  (par 25 min)
+<img src="docs/scan.png" width="690" alt="The coldcase home screen, and a scan that finds four cases in Click">
 
-The scene:  ~/.coldcase/click/case-0002
-```
+**2. Open a case** and start digging in your own editor
 
-Go to that folder, open it in your editor and start digging. Stuck? Ask for a hint.
+<img src="docs/open.png" width="830" alt="A case file with the bug report, the failing tests, four suspect files and the difficulty">
 
-```text
-$ coldcase hint
-Hint 1: The culprit is hiding in
-  src/click/core.py
+**3. Get hints if you're stuck, then close the case**
 
-$ coldcase solve
-CASE CLOSED in 18 min. 80 points.
-Compare with the original fix? [Y/n]
-```
+<img src="docs/solve.png" width="830" alt="A hint, a failed attempt, and then a closed case worth 80 points">
 
 ## Install
 
@@ -68,8 +47,10 @@ irm https://raw.githubusercontent.com/BeatsByTrobi/coldcase/main/install.ps1 | i
 
 This adds a `coldcase` command that works in any folder. It also installs git and
 Python if you don't have them, using `winget` on Windows and your system's package
-manager on Linux and macOS. You may be asked for permission or your password. If your terminal can't
-find it, open a new one. To update, run the same line again.
+manager on Linux and macOS. You may be asked for permission or your password.
+
+If your terminal can't find `coldcase`, open a new one. To update, run the same line
+again.
 
 > [!NOTE]
 > Don't use `pip install coldcase`. That name on PyPI belongs to another project.
@@ -133,8 +114,11 @@ Every case starts at 100 points, and a solved case is always worth at least 10.
 | Hint 3: the original commit message | 20 points |
 | Each minute over par | 1 point, up to 30 |
 
-Par is 10 minutes for ★☆☆, 25 for ★★☆ and 45 for ★★★. Wrong answers are free.
+Par is 10 minutes for easy cases (●○○), 25 for medium (●●○) and 45 for hard (●●●). Wrong answers are free.
 Giving up scores nothing.
+
+Your total earns you a rank: Rookie, Detective (100), Inspector (300), Chief
+Inspector (800) and Legend (2000).
 
 ## How it works
 
@@ -167,6 +151,10 @@ searches further back.
 
 **Scanning is slow**
 Each check runs whole test files, sometimes twice. Try `--limit 1`.
+
+**I don't want colours**
+Set the `NO_COLOR` environment variable to any value. Colours are already off when
+you pipe the output somewhere.
 
 ## Limits
 
@@ -210,10 +198,8 @@ On Windows, activate with `.venv\Scripts\activate` instead.
 <details>
 <summary>Making a release</summary>
 
-1. Change `__version__` in `src/coldcase/__init__.py` and push it.
-2. Publish a GitHub release with a matching new tag, such as `v0.2.0`.
-
-GitHub then builds the install files and attaches them to the release.
+Change `__version__` in `src/coldcase/__init__.py` and push it to `main`. GitHub runs
+the tests, builds the files and publishes the release.
 
 </details>
 

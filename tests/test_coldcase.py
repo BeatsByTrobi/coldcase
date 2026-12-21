@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from coldcase.cases import is_source, is_test_path, make_brief, score
+from coldcase import ui
 from coldcase.cli import main
 
 BUGGY = "def add_tax(price):\n    return price + 20\n\n\ndef half(x):\n    return x / 2\n"
@@ -108,7 +109,8 @@ def test_breaking_other_tests_does_not_count(repo, monkeypatch, capsys):
     space = open_case(repo, monkeypatch)
     (space / "shop.py").write_text(FIXED.replace("x / 2", "x"))
     assert main(["solve"]) == 1
-    assert "You broke: tests.test_shop::test_half" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "You broke:" in out and "test_half" in out
 
 
 def test_syntax_error_is_reported(repo, monkeypatch, capsys):
@@ -184,3 +186,26 @@ def test_score_has_a_floor():
     case = {"difficulty": 1, "hints": 3}
     assert score(case, 5) == 40
     assert score(case, 9999) == 10
+
+
+def test_home_screen(capsys):
+    assert main([]) == 0
+    assert "coldcase scan" in capsys.readouterr().out
+
+
+def test_piped_output_has_no_colour(repo, capsys):
+    scan()
+    main(["list"])
+    main(["open"])
+    assert "\033" not in capsys.readouterr().out
+
+
+def test_boxes_line_up(capsys, monkeypatch):
+    monkeypatch.setitem(ui._color, "out", True)
+    ui.box("T" * 200, [ui.paint("red", "red"), ui.shorten("\u6f22" * 100, ui.width() - 4)])
+    lines = capsys.readouterr().out.splitlines()
+    assert {ui.measure(line) for line in lines} == {ui.width()}
+
+
+def test_commit_text_cannot_control_the_terminal():
+    assert ui.clean("a\033[2Jb\x07") == "a[2Jb"

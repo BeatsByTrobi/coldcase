@@ -8,30 +8,35 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from . import __version__
+from . import __version__, ui
 from .cases import PAR_MINUTES, Store, candidates, check_solution, plant_tests, score, verify
 from .gitrepo import GitError, Repo, init_workspace
 from .runner import RunError, check_pytest, find_python
 
 MARKER = "coldcase.json"  # inside the workspace's .git
+LEVELS = {1: ("easy", "green"), 2: ("medium", "yellow"), 3: ("hard", "red")}
+RANKS = [(2000, "Legend"), (800, "Chief Inspector"), (300, "Inspector"),
+         (100, "Detective"), (0, "Rookie")]
 
 
 class UserError(Exception):
     pass
 
 
-def paint(code, text):
-    if sys.stdout.isatty() and not os.environ.get("NO_COLOR"):
-        return f"\033[{code}m{text}\033[0m"
-    return text
+def pips(case):
+    return ui.pips(case["difficulty"], 3, LEVELS[case["difficulty"]][1])
 
 
-def bold(text):
-    return paint("1", text)
+def tag(number):
+    return ui.paint(f"#{int(number):04d}", "bold")
 
 
-def stars(case):
-    return "★" * case["difficulty"] + "☆" * (3 - case["difficulty"])
+def rank(points):
+    return next(name for needed, name in RANKS if points >= needed)
+
+
+def duration(minutes):
+    return "under a minute" if minutes < 1 else f"{minutes:.0f} min"
 
 
 def context():
@@ -76,29 +81,37 @@ def cmd_scan(args):
     check_pytest(python)
     known = {c["sha"] for c in store.cases.values()}
     found, checked, rejected = 0, 0, Counter()
-    print(f"Searching the archives of {repo.root.name}...")
-    for cand in candidates(repo):
-        if found >= args.limit or checked >= args.max_checks:
-            break
-        if cand["sha"] in known:
-            continue
-        checked += 1
-        try:
-            case = verify(repo, cand, python, args.timeout)
-        except (RunError, GitError) as err:
-            rejected[str(err)] += 1
-            if args.verbose:
-                print(f"  skipped {cand['sha'][:9]}: {err}")
-            continue
-        found += 1
-        store.data["python"] = python
-        number = store.add(case)
-        print(f"  #{number:04d} {stars(case)} {case['title']}")
-    print(f"\n{found} new case(s) from {checked} suspicious commit(s).")
-    for reason, count in rejected.most_common():
-        print(f"  {count} skipped: {reason}")
+    print(ui.paint(f"Searching the archives of {repo.root.name}...", "bold") + "\n")
+    with ui.Spinner() as spinner:
+        spinner.text = "Reading the git history"
+        for cand in candidates(repo):
+            if found >= args.limit or checked >= args.max_checks:
+                break
+            if cand["sha"] in known:
+                continue
+            checked += 1
+            subject = ui.clean(cand["message"].splitlines()[0])
+            spinner.text = f"Commit {checked}, {found} found: {subject}"
+            try:
+                case = verify(repo, cand, python, args.timeout)
+            except (RunError, GitError) as err:
+                rejected[str(err)] += 1
+                if args.verbose:
+                    spinner.print(ui.paint(f"  {ui.sym['dot']} skipped {cand['sha'][:9]}: {err}",
+                                           "dim"))
+                continue
+            found += 1
+            store.data["python"] = python
+            number = store.add(case)
+            spinner.print(f"  {tag(number)} {pips(case)} {case['title']}")
     if found:
-        print("Run `coldcase open` to start.")
+        print()
+    print(f"{ui.paint(found, 'bold')} new case(s) from {checked} suspicious commit(s).")
+    for reason, count in rejected.most_common():
+        print(ui.paint(f"  {ui.sym['dot']} {count} skipped: {reason}", "dim"))
+    if found:
+        print()
+        ui.tip(f"Run {ui.command('coldcase open')} to start.")
     elif not checked:
         print("No new small fix commits that also changed a pytest file.")
     return 0 if found else 1
@@ -108,14 +121,23 @@ def cmd_list(args):
     _, store, _ = context()
     if not store.cases:
         raise UserError("No cases on file. Run `coldcase scan` first.")
-    total = 0
+    total = solved = 0
+    ui_rows = []
     for number, case in store.cases.items():
-        status = case["status"]
-        if status == "solved":
+        status = {"new": ui.paint("new", "cyan"), "open": ui.paint("on the case", "yellow"),
+                  "revealed": ui.paint("gave up", "dim")}.get(case["status"])
+        if case["status"] == "solved":
+            solved += 1
             total += case["score"]
-            status = f"solved, {case['score']} points"
-        print(f"#{int(number):04d} {stars(case)} {case['title']}  [{status}]")
-    print(f"\nTotal: {total} points")
+            status = ui.paint(f"{ui.sym['ok']} {case['score']} points", "green")
+        room = ui.width() - 4 - 10 - 13
+        title = ui.shorten(case["title"], room)
+        ui_rows.append(f"{tag(number)} {pips(case)} {title}"
+                       + " " * (room - ui.measure(title) + 1) + status)
+    ui.box("CASE FILES", ui_rows)
+    print(f"\n  Solved  {ui.bar(solved, len(store.cases))} {solved}/{len(store.cases)}")
+    print(f"  Score   {ui.paint(total, 'bold', 'yellow')} points")
+    print(f"  Rank    {ui.paint(rank(total), 'bold', 'magenta')}")
     return 0
 
 
@@ -143,7 +165,7 @@ def cmd_open(args):
         if args.restart and ours:
             remove_tree(space)
         elif ours and case.get("workspace"):
-            print("This case is already open. Use --restart to throw away your changes.\n")
+            ui.tip("This case is already open. Use --restart to throw away your changes.\n")
             show_case(number, case)
             return 0
         else:
@@ -161,20 +183,31 @@ def cmd_open(args):
     return 0
 
 
+def test_name(test):
+    return test.split("::", 1)[-1]
+
+
 def show_case(number, case):
-    print(bold(f'CASE #{number:04d}: "{case["title"]}"'))
-    print(f"Reported:   {case['brief']}")
-    print(f"Evidence:   {len(case['targets'])} failing test(s)")
-    for test in case["targets"][:5]:
-        print(f"              {test}")
+    level, color = LEVELS[case["difficulty"]]
+    room = ui.width() - 4 - 12
+    tests = [f"{ui.sym['bad']} {test_name(t)}" for t in case["targets"][:5]]
     if len(case["targets"]) > 5:
-        print(f"              ...and {len(case['targets']) - 5} more")
-    print("Suspects:   " + "\n            ".join(case["suspects"]))
-    print(f"Difficulty: {stars(case)}  (par {PAR_MINUTES[case['difficulty']]} min)")
-    print(f"\nThe scene:  {case['workspace']}")
-    print(f"Tests in:   {' '.join(case['test_modules'])}")
-    print("\nFix the bug there, then run `coldcase solve` in that folder.")
-    print("Stuck? `coldcase hint` costs 20 points.")
+        tests.append(f"  ...and {len(case['targets']) - 5} more")
+    rows = [
+        *(ui.paint(line, "bold") for line in ui.wrap(case["title"])), "",
+        *ui.field("Reported", ui.wrap(case["brief"], room)), "",
+        *ui.field("Evidence", [f"{len(case['targets'])} failing test(s)"]),
+        *ui.field("", tests, "red"), "",
+        *ui.field("Suspects", case["suspects"], "yellow"), "",
+        ui.paint(f"{'Difficulty':<12}", "dim") + f"{pips(case)} {ui.paint(level, color)}, "
+        f"par {PAR_MINUTES[case['difficulty']]} min",
+    ]
+    ui.box(f"CASE #{number:04d}", rows)
+    # Outside the box, so long paths stay whole and easy to copy.
+    print(f"\nThe scene:  {ui.paint(case['workspace'], 'bold')}")
+    print(f"Tests in:   {' '.join(case['test_modules'])}\n")
+    ui.tip(f"Fix the bug there, then run {ui.command('coldcase solve')} in that folder.")
+    ui.tip(f"Stuck? {ui.command('coldcase hint')} costs 20 points.")
 
 
 def cmd_hint(args):
@@ -191,12 +224,12 @@ def cmd_hint(args):
         case["hints"] += 1
         store.save()
     for i, (label, lines) in enumerate(hints[:case["hints"]], 1):
-        print(bold(f"Hint {i}: {label}"))
-        for line in lines:
-            print(f"  {line}")
+        rows = [part for line in lines for part in ui.wrap(line)]
+        ui.box(f"HINT {i}: {label}", rows, "yellow")
     left = len(hints) - case["hints"]
-    print(f"\n{left} hint(s) left." if left else
-          "\nNo hints left. `coldcase reveal` shows the original fix.")
+    print(f"\nHints used  {ui.pips(case['hints'], len(hints), 'yellow')}")
+    if not left:
+        ui.tip(f"No hints left. {ui.command('coldcase reveal')} shows the original fix.")
     return 0
 
 
@@ -207,9 +240,10 @@ def cmd_solve(args):
         raise UserError(f"The case folder is gone. Run `coldcase open {number} --restart`.")
     minutes = (time.time() - case["opened_at"]) / 60
     python = find_python(repo.root, args.python or store.data["python"])
-    print("Checking your theory against the evidence...")
     try:
-        failing, broken = check_solution(repo, case, case["workspace"], python, args.timeout)
+        with ui.Spinner() as spinner:
+            spinner.text = "Checking your theory against the evidence"
+            failing, broken = check_solution(repo, case, case["workspace"], python, args.timeout)
     except RunError as err:
         raise UserError(f"Couldn't run the tests ({err}). Is there a syntax error in your fix?")
     first_time = case["status"] == "open"
@@ -217,20 +251,33 @@ def cmd_solve(args):
         case["attempts"] += 1
     if failing or broken:
         store.save()
-        print(bold("\nNOT SOLVED YET"))
+        total = len(case["targets"])
+        fixed = total - len(failing)
+        rows = [f"Evidence explained  {ui.bar(fixed, total, color='yellow')} {fixed}/{total}"]
         for label, tests in (("Still failing", failing), ("You broke", broken)):
-            for test in tests[:10]:
-                print(f"  {label}: {test}")
+            if tests:
+                rows += ["", ui.paint(f"{label}:", "bold")]
+                rows += [ui.paint(ui.shorten(f"  {ui.sym['bad']} {test_name(t)}", ui.width() - 4), "red")
+                         for t in tests[:10]]
             if len(tests) > 10:
-                print(f"  ...and {len(tests) - 10} more")
+                rows.append(f"    ...and {len(tests) - 10} more")
+        ui.box("NOT SOLVED YET", rows, "red")
         return 1
     if first_time:
         case.update(status="solved", score=score(case, minutes), minutes=round(minutes, 1))
         store.save()
-        print(bold(f"\nCASE CLOSED in {minutes:.0f} min. {case['score']} points."))
-        print(f"Hints: {case['hints']}   Attempts: {case['attempts']}")
+        points = case["score"]
+        ui.box("CASE CLOSED", [
+            *(ui.paint(line, "bold") for line in ui.wrap(case["title"])), "",
+            *ui.field("Time", [f"{duration(minutes)} (par {PAR_MINUTES[case['difficulty']]} min)"]),
+            *ui.field("Hints", [str(case["hints"])]),
+            *ui.field("Attempts", [str(case["attempts"])]),
+            ui.paint(f"{'Score':<12}", "dim") + f"{ui.bar(points, 100)} "
+            + ui.paint(f"{points} points", "bold", "yellow"),
+        ], "green")
     else:
-        print(bold("\nYour fix works.") + " This case was already closed, so no new points.")
+        ui.ok("Your fix works. This case was already closed, so no new points.")
+    print()
     if sys.stdin.isatty() and sys.stdout.isatty():
         try:
             answer = input("Compare with the original fix? [Y/n] ")
@@ -239,16 +286,35 @@ def cmd_solve(args):
         if answer.strip().lower() in ("", "y", "yes"):
             show_fix(repo, case)
     else:
-        print("Run `coldcase reveal` to see the original fix.")
+        ui.tip(f"Run {ui.command('coldcase reveal')} to see the original fix.")
     return 0
 
 
 def show_fix(repo, case):
-    print(bold(f"\nOriginal fix: {case['sha'][:12]}"))
-    print(case["message"] + "\n")
+    rows = [part for line in case["message"].splitlines() for part in ui.wrap(line)]
+    ui.box(f"ORIGINAL FIX {case['sha'][:12]}", rows, "magenta")
+    print()
     for line in repo.diff(case["parent"], case["sha"], case["source"]).splitlines():
-        code = {"+": "32", "-": "31", "@": "36"}.get(line[:1])
-        print(paint(code, line) if code else line)
+        line = ui.clean(line)
+        if line.startswith(("diff ", "index ", "--- ", "+++ ")):
+            print(ui.paint(line, "bold"))
+        else:
+            color = {"+": "green", "-": "red", "@": "cyan"}.get(line[:1])
+            print(ui.paint(line, color) if color else line)
+
+
+def cmd_home(args):
+    ui.logo()
+    print(ui.paint("Solve your codebase's old bugs as detective cases.", "dim")
+          + ui.paint(f"  v{__version__}", "dim") + "\n")
+    for name, text in (("scan", "find playable bugs in this project"),
+                       ("list", "show your cases, score and rank"),
+                       ("open", "start a case"), ("hint", "get the next hint"),
+                       ("solve", "check your fix"), ("reveal", "show the original fix")):
+        print(f"  {ui.command(f'coldcase {name:<8}')} {text}")
+    print()
+    ui.tip(f"New here? Go to a Python project and run {ui.command('coldcase scan')}.")
+    return 0
 
 
 def cmd_reveal(args):
@@ -268,7 +334,8 @@ def build_parser():
     parser = argparse.ArgumentParser(
         prog="coldcase", description="Solve your codebase's old bugs as detective cases.")
     parser.add_argument("--version", action="version", version=f"coldcase {__version__}")
-    sub = parser.add_subparsers(dest="command", required=True)
+    sub = parser.add_subparsers(dest="command")
+    parser.set_defaults(func=cmd_home)
 
     def add(name, func, help, case=True, runs=False):
         p = sub.add_parser(name, help=help, description=help)
@@ -300,6 +367,7 @@ def main(argv=None):
     for stream in (sys.stdout, sys.stderr):  # █ and ★ on legacy Windows consoles
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")
+    ui.setup()
     args = build_parser().parse_args(argv)
     try:
         code = args.func(args)
@@ -309,7 +377,7 @@ def main(argv=None):
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         return 141
     except (UserError, GitError, RunError) as err:
-        print(f"coldcase: {err}", file=sys.stderr)
+        ui.error(str(err))
         return 2
     except KeyboardInterrupt:
         print("\nInterrupted.", file=sys.stderr)
