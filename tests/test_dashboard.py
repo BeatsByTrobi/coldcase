@@ -112,9 +112,27 @@ def test_search_and_filters(site):
     assert "No cases match" in get({"q": "zebra"})
 
 
+def test_sidebar_links_keep_the_other_filters(site):
+    cookie = login(site)
+    text = site("GET", "/?" + urlencode({"q": 'a"><zz', "status": "unsolved"}), cookie=cookie)[2]
+    assert "No cases match" in text and '"><zz' not in text
+    text = site("GET", "/?status=unsolved&level=easy", cookie=cookie)[2]
+    assert "1 of 2" in text and "The Solved One" not in text
+    assert 'href="/?status=solved&amp;level=easy"><span>Solved</span><span>1</span>' in text
+    assert '<input type="hidden" name="level" value="easy">' in text
+
+
 def test_text_is_escaped(site):
-    text = site("GET", "/", cookie=login(site))[2]
-    assert "<script>" not in text and "&lt;script&gt;" in text
+    cookie = login(site)
+    for path in ("/", "/case?p=0&n=1"):
+        text = site("GET", path, cookie=cookie)[2]
+        assert "<script>" not in text and "&lt;script&gt;" in text
+
+
+def test_black_bars_give_nothing_away():
+    case = {"status": "new", "source": ["a.py"]}
+    longer = {"status": "open", "source": ["a/much/longer/name.py", "b.py"]}
+    assert dashboard.culprit(case) == dashboard.culprit(longer) == dashboard.BAR
 
 
 def test_answers_stay_hidden_until_closed(site):

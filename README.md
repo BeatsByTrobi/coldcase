@@ -131,7 +131,11 @@ Your case folders stay in `~/.coldcase` until you delete them.
 
 A self-hosted web app for searching and browsing your cases, on your own machine.
 
-<img width="830" alt="The dashboard, with totals, a search bar, filters and a list of cases" src="./.github/screenshots/dashboard.png">
+<img width="830" alt="The dashboard: search and filters on the left, and a list of cases with the culprit blacked out" src="./.github/screenshots/dashboard.png">
+
+Each case opens as a file. The culprit stays blacked out until you close the case.
+
+<img width="830" alt="A case file in a manila folder, with the report, failing tests, suspects and a blacked-out culprit" src="./.github/screenshots/dashboard-case.png">
 
 Install it as a background app that starts when you log in:
 
