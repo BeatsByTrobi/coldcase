@@ -33,49 +33,60 @@ HEADERS = {
 }
 
 CSS = """
-:root{color-scheme:dark;--bg:#0d1117;--card:#161b22;--line:#30363d;--text:#e6edf3;
---dim:#8b949e;--cyan:#56d4dd;--green:#7ee787;--yellow:#e3b341;--red:#ff7b72}
+
+:root{color-scheme:dark;--bg:#0f1012;--card:#16181b;--line:rgba(232,232,230,.09);
+--text:#e8e8e6;--dim:#9b9b96;--muted:#6e6e69;--accent:#d9a441;--ok:#8fbf8a;--bad:#d88478}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif}
-a{color:var(--cyan);text-decoration:none}a:hover{text-decoration:underline}
-header{display:flex;gap:16px;align-items:center;justify-content:space-between;
-padding:14px 24px;border-bottom:1px solid var(--line)}
-header b{letter-spacing:.2em;color:var(--cyan)}
-main{max-width:920px;margin:0 auto;padding:24px}
-.stats{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:20px}
-.stat,.case,.panel{background:var(--card);border:1px solid var(--line);border-radius:10px}
-.stat{padding:12px 18px;min-width:130px}
-.stat strong{display:block;font-size:22px}
-.dim,.stat span{color:var(--dim)}
-form.search{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+body{margin:0;background:var(--bg);color:var(--text);
+font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+a{color:inherit;text-decoration:none}
+a:hover{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 24px;border-bottom:1px solid var(--line)}
+.brand{font-weight:500;font-size:16px}
+main{max-width:920px;margin:0 auto;padding:32px 24px}
+.summary{display:flex;flex-wrap:wrap;gap:6px 24px;color:var(--dim);margin:0 0 24px}
+.summary b{color:var(--text);font-weight:500}
+form.search{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
 input,select,button{background:var(--card);color:var(--text);border:1px solid var(--line);
 border-radius:8px;padding:8px 12px;font:inherit}
-input[type=search]{flex:1;min-width:220px}
-button{cursor:pointer}button:hover{border-color:var(--cyan)}
-.case{display:block;padding:14px 18px;margin-bottom:10px;color:var(--text)}
-.case:hover{border-color:var(--cyan);text-decoration:none}
-.case h2{margin:0;font-size:16px}
-.tag{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:0 10px;
-font-size:12px;margin-right:6px}
-.easy,.solved{color:var(--green)}.medium,.open{color:var(--yellow)}
-.hard,.bad{color:var(--red)}.new{color:var(--cyan)}.revealed{color:var(--dim)}
-.panel{padding:20px;margin-bottom:16px}
-h1{font-size:22px;margin:0 0 6px}h3{margin:18px 0 6px;font-size:13px;color:var(--dim);
-text-transform:uppercase;letter-spacing:.08em}
-ul{margin:0;padding-left:20px}code,pre{font:13px/1.5 ui-monospace,monospace}
+input[type=search]{flex:1;min-width:240px}
+button{cursor:pointer}
+button:hover{border-color:var(--dim)}
+.list{border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:4.5rem 1fr 6.5rem 8.5rem;gap:16px;align-items:baseline;
+padding:14px 4px;border-bottom:1px solid var(--line)}
+.row:hover{background:rgba(232,232,230,.025)}
+.row .title{font-weight:500}
+.meta{display:block;color:var(--dim);font-size:13px}
+.num,.pips,.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:13px}
+.num{color:var(--dim)}
+.pips{color:var(--accent);letter-spacing:.12em}
+.pips .off{color:var(--muted)}
+.status{font-size:13px;color:var(--dim)}
+.status.solved{color:var(--ok)}
+.status.open{color:var(--accent)}
+.status.revealed{color:var(--muted)}
+.dim{color:var(--dim)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin-bottom:16px}
+h1{font-size:20px;font-weight:500;margin:6px 0 4px}
+h3{margin:20px 0 6px;font-size:13px;font-weight:500;color:var(--dim)}
+ul{margin:0;padding-left:20px}
+code,pre{font:13px/1.5 ui-monospace,"SF Mono",Menlo,Consolas,monospace}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
-.add{color:var(--green)}.del{color:var(--red)}.hunk{color:var(--cyan)}
-.login{max-width:340px;margin:14vh auto}.login input,.login button{width:100%;margin-top:10px}
+.add{color:var(--ok)}.del{color:var(--bad)}.hunk{color:var(--muted)}
+.login{max-width:340px;margin:14vh auto}
+.login input,.login button{width:100%;margin-top:10px}
 """
 
 # Lets browsers install the dashboard as an app with its own window and icon.
 ICON = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="512" height="512">'
-        '<rect width="64" height="64" rx="14" fill="#0d1117"/><circle cx="27" cy="27" r="14" '
+        '<rect width="64" height="64" rx="14" fill="#0f1012"/><circle cx="27" cy="27" r="14" '
         'fill="none" stroke="#56d4dd" stroke-width="5"/><path d="M37.5 37.5 50 50" '
         'stroke="#79c0ff" stroke-width="7" stroke-linecap="round"/></svg>')
 MANIFEST = json.dumps({
     "name": "Coldcase", "short_name": "Coldcase", "start_url": "/", "display": "standalone",
-    "background_color": "#0d1117", "theme_color": "#0d1117",
+    "background_color": "#0f1012", "theme_color": "#0f1012",
     "icons": [{"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml"}]})
 PUBLIC = {"/style.css": (CSS, "text/css"), "/icon.svg": (ICON, "image/svg+xml"),
           "/manifest.webmanifest": (MANIFEST, "application/manifest+json")}
@@ -84,7 +95,7 @@ PUBLIC = {"/style.css": (CSS, "text/css"), "/icon.svg": (ICON, "image/svg+xml"),
 def page(title, body, logged_in=True):
     out = ('<form method="post" action="/logout"><button>Log out</button></form>'
            if logged_in else "")
-    head = f'<header><a href="/"><b>COLDCASE</b></a>{out}</header>' if logged_in else ""
+    head = f'<header><a class="brand" href="/">Coldcase</a>{out}</header>' if logged_in else ""
     return (f'<!doctype html><html lang="en"><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<title>{escape(title)} - Coldcase</title><link rel="stylesheet" href="/style.css">'
@@ -120,13 +131,18 @@ def haystack(repo, case):
     return " ".join(words).casefold()
 
 
-def tags(case):
-    level, status = LEVELS[case["difficulty"]], case["status"]
-    label = STATUSES[status]
-    if status == "solved":
-        label += f", {case['score']} points"
-    return (f'<span class="tag {level}">{level}</span>'
-            f'<span class="tag {escape(status)}">{escape(label)}</span>')
+def pips(case):
+    level = case["difficulty"]
+    dots = "".join('<span>&#9679;</span>' if n <= level else '<span class="off">&#9675;</span>'
+                   for n in range(1, 4))
+    return f'<span class="pips" aria-label="{LEVELS[level]}">{dots}</span>'
+
+
+def status_text(case):
+    label = STATUSES[case["status"]]
+    if case["status"] == "solved":
+        label += f", {case['score']} pts"
+    return f'<span class="status {escape(case["status"])}">{escape(label)}</span>'
 
 
 def index_page(cases, query):
@@ -143,10 +159,10 @@ def index_page(cases, query):
     solved = [c for *_, c in cases if c["status"] == "solved"]
     points = sum(c["score"] for c in solved)
     rank = next(name for needed, name in RANKS if points >= needed)
-    stats = "".join(f'<div class="stat"><span>{label}</span><strong>{escape(str(value))}</strong>'
-                    "</div>" for label, value in
-                    (("Cases", len(cases)), ("Solved", len(solved)),
-                     ("Score", points), ("Rank", rank)))
+    summary = (f'<p class="summary"><span><b>{len(cases)}</b> cases</span>'
+               f'<span><b>{len(solved)}</b> solved</span>'
+               f'<span><b>{points}</b> points</span>'
+               f'<span>Rank <b>{escape(rank)}</b></span></p>')
 
     def select(name, current, choices, everything):
         options = f'<option value="">{everything}</option>' + "".join(
@@ -164,17 +180,20 @@ def index_page(cases, query):
             + "<button>Search</button></form>")
 
     rows = "".join(
-        f'<a class="case" href="/case?{urlencode({"p": i, "n": n})}">'
-        f'<h2>{escape(c["title"])}</h2><div class="dim">{escape(repo.root.name)} '
-        f'#{n:04d}: {escape(c["brief"])}</div>{tags(c)}</a>'
+        f'<a class="row" href="/case?{urlencode({"p": i, "n": n})}">'
+        f'<span class="num">#{n:04d}</span>'
+        f'<span><span class="title">{escape(c["title"])}</span>'
+        f'<span class="meta">{escape(repo.root.name)}: {escape(c["brief"])}</span></span>'
+        f'{pips(c)}{status_text(c)}</a>'
         for i, repo, n, c in shown)
     if not cases:
-        rows = '<p class="dim">No cases yet. Run <code>coldcase scan</code> in a project.</p>'
+        body = '<p class="dim">No cases yet. Run <code>coldcase scan</code> in a project.</p>'
     elif not shown:
-        rows = '<p class="dim">No cases match. <a href="/">Clear the search</a></p>'
+        body = '<p class="dim">No cases match. <a href="/">Clear the search</a></p>'
     else:
-        rows = f'<p class="dim">{len(shown)} of {len(cases)} case(s)</p>' + rows
-    return page("Cases", f'<div class="stats">{stats}</div>{form}{rows}')
+        body = (f'<p class="dim">{len(shown)} of {len(cases)} case(s)</p>'
+                f'<div class="list">{rows}</div>')
+    return page("Cases", f"{summary}{form}{body}")
 
 
 def items(values):
@@ -190,10 +209,11 @@ def diff_html(text):
 
 
 def case_page(repo, number, case):
-    body = (f'<p><a href="/">&larr; All cases</a></p><div class="panel">'
+    body = (f'<p><a class="dim" href="/">&larr; All cases</a></p><div class="panel">'
             f'<h1>{escape(case["title"])}</h1>'
-            f'<div class="dim">{escape(repo.root.name)} #{number:04d}, '
-            f'par {PAR_MINUTES[case["difficulty"]]} min</div>{tags(case)}'
+            f'<div class="dim"><span class="num">#{number:04d}</span> {escape(repo.root.name)}'
+            f', par {PAR_MINUTES[case["difficulty"]]} min</div>'
+            f'<p>{pips(case)} {status_text(case)}</p>'
             f'<h3>Reported</h3>{escape(case["brief"])}'
             f'<h3>Failing tests</h3>{items(case["targets"])}'
             f'<h3>Suspects</h3>{items(case["suspects"])}</div>')
@@ -202,11 +222,12 @@ def case_page(repo, number, case):
             diff = diff_html(repo.diff(case["parent"], case["sha"], case["source"]))
         except GitError:
             diff = '<p class="dim">That commit is no longer in the repository.</p>'
-        body += (f'<div class="panel"><h3>Original fix {escape(case["sha"][:12])}</h3>'
+        body += (f'<div class="panel"><h3>Original fix <span class="num">'
+                 f'{escape(case["sha"][:12])}</span></h3>'
                  f'<pre>{escape(case["message"])}</pre><h3>Changes</h3>{diff}</div>')
     else:
         how = (f"coldcase open {number}" if case["status"] == "new" else "coldcase solve")
-        body += (f'<div class="panel">The answer stays hidden until this case is closed. '
+        body += (f'<div class="panel dim">The answer stays hidden until this case is closed. '
                  f"Work on it in your terminal: <code>{how}</code></div>")
     return page(case["title"], body)
 
