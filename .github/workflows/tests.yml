@@ -34,3 +34,44 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m pip install -e ".[dev]"
       - run: python -m pytest
+
+  install:
+    name: Installer, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    env:
+      COLDCASE_URL: http://127.0.0.1:8765
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python scripts/build.py
+      - name: Install with curl, twice
+        if: runner.os != 'Windows'
+        run: |
+          python -m http.server 8765 --bind 127.0.0.1 --directory dist &
+          sleep 3
+          curl -fsSL "$COLDCASE_URL/install.sh" | sh
+          curl -fsSL "$COLDCASE_URL/install.sh" | sh
+          "$HOME/.local/bin/coldcase" --version
+      - name: Install with irm in Windows PowerShell, twice
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $server = Start-Process python -ArgumentList '-m http.server 8765 --bind 127.0.0.1 --directory dist' -PassThru
+          Start-Sleep 3
+          irm "$env:COLDCASE_URL/install.ps1" | iex
+          irm "$env:COLDCASE_URL/install.ps1" | iex
+          coldcase --version
+          if ($LASTEXITCODE -ne 0) { throw 'coldcase did not run' }
+          $hits = @([Environment]::GetEnvironmentVariable('Path', 'User') -split ';' | Where-Object { $_ -like '*\Programs\coldcase' })
+          if ($hits.Count -ne 1) { throw "PATH has $($hits.Count) coldcase entries" }
+          coldcase list
+          if ($LASTEXITCODE -ne 2) { throw 'exit code was lost' }
+          Stop-Process $server
+          exit 0

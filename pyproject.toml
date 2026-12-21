@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "coldcase"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Solve your codebase's old bugs as detective cases"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -19,6 +19,9 @@ coldcase = "coldcase.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.dynamic]
+version = { attr = "coldcase.__version__" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -19,13 +19,35 @@ Difficulty: ★☆☆  (par 10 min)
 
 ## Install
 
-Needs Python 3.9+ and git. From a copy of this folder:
+You need git and Python 3.9 or newer.
+
+Linux and macOS:
 
 ```bash
-pip install .
+curl -fsSL https://github.com/BeatsByTrobi/coldcase/releases/latest/download/install.sh | sh
 ```
 
-Don't run `pip install coldcase`: that name on PyPI belongs to another project.
+Windows (PowerShell):
+
+```powershell
+irm https://github.com/BeatsByTrobi/coldcase/releases/latest/download/install.ps1 | iex
+```
+
+That gives you a `coldcase` command that works in any folder. Run the same line
+again to update. Don't use `pip install coldcase`: that name on PyPI belongs to
+another project.
+
+To uninstall on Linux or macOS (use `/usr/local/bin` if you installed as root):
+
+```bash
+rm ~/.local/bin/coldcase
+```
+
+On Windows:
+
+```powershell
+Remove-Item -Recurse "$env:LOCALAPPDATA\Programs\coldcase"
+```
 
 ## Play
 
@@ -89,5 +111,8 @@ pip install -e '.[dev]'
 ```bash
 pytest
 ```
+
+To release, change `__version__` in `src/coldcase/__init__.py`, then push a
+matching tag such as `v0.2.0`. GitHub builds and publishes the files.
 
 MIT licensed.
