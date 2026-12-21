@@ -1,9 +1,8 @@
-"""A self-hosted, read-only web view of your cases.
+"""A self-hosted web view of your cases, with accounts.
 
-No JavaScript, no outside requests and nothing that runs project code. Answers
-to unsolved cases are never sent to the browser, or searched.
+No JavaScript, and nothing here runs project code or changes a case. Answers to
+unsolved cases are never sent to the browser, or searched.
 """
-import json
 import socket
 import ssl
 import sys
@@ -13,8 +12,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 
+from . import admin
+from .auth import AuthError
 from .cases import PAR_MINUTES, Store
+from .github import GitHub, GitHubError
 from .gitrepo import GitError, Repo
+from .web import HEADERS, PUBLIC, page
 
 LEVELS = {1: "easy", 2: "medium", 3: "hard"}
 STATUSES = {"new": "New", "open": "On the case", "solved": "Solved", "revealed": "Gave up"}
@@ -34,165 +37,23 @@ RANKS = [(2000, "Legend"), (800, "Chief Inspector"), (300, "Inspector"),
          (100, "Detective"), (0, "Rookie")]
 LOOPBACK = {"127.0.0.1", "::1", "localhost"}
 
-HEADERS = {
-    "Content-Security-Policy": "default-src 'none'; style-src 'self'; form-action 'self'; "
-                               "img-src 'self'; manifest-src 'self'; "
-                               "frame-ancestors 'none'; base-uri 'none'",
-    "X-Content-Type-Options": "nosniff",
-    "X-Frame-Options": "DENY",
-    "Referrer-Policy": "same-origin",
-    "Cache-Control": "no-store",
-}
-
-CSS = """
-:root{color-scheme:dark;--side:#0f0f10;--bg:#141415;--raised:#232325;--line:rgba(237,237,237,.08);
---text:#ededed;--dim:#a1a1a6;--muted:#85858b;--accent:#d9a441;--ok:#4cc38a;--bad:#e5716f;
---folder:#cfae74;--edge:#bd9b60;--paper:#f2eada;--ink:#231e16;--soft:#655a48;
---type:"Courier Prime","Courier New",Courier,monospace;--ease:150ms cubic-bezier(.22,1,.36,1)}
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);
-font:14px/20px ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
-a{color:inherit;text-decoration:none}
-p{margin:0}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-input,button{font:inherit;color:inherit}
-button{cursor:pointer}
-code,pre,.type{font-family:var(--type)}
-.dim{color:var(--dim)}
-.app{display:grid;grid-template-columns:256px minmax(0,1fr);min-height:100vh}
-.side{position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;
-padding:16px;background:var(--side);border-right:1px solid var(--line)}
-.brand{display:flex;align-items:center;gap:8px;height:32px;padding:0 8px;font-size:16px;font-weight:500}
-.search{display:flex;margin-top:16px;background:var(--raised);border:1px solid var(--line);border-radius:8px}
-.search input{flex:1;min-width:0;height:34px;padding:0 0 0 12px;background:none;border:0;border-radius:8px}
-.search button{width:36px;padding:0;background:none;border:0;border-radius:8px;color:var(--muted);
-display:grid;place-items:center;transition:color var(--ease)}
-.search button:hover{color:var(--text)}
-nav h2{margin:24px 0 8px;padding:0 8px;font-size:12px;line-height:16px;font-weight:400;color:var(--muted)}
-nav a,.out button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;height:32px;
-padding:0 8px;border-radius:8px;color:var(--dim);transition:color var(--ease),background-color var(--ease)}
-nav a+a{margin-top:2px}
-nav a span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-nav a span:last-child{color:var(--muted);font-size:12px}
-nav a:hover,.out button:hover{color:var(--text)}
-nav a[aria-current]{background:var(--raised);color:var(--text)}
-nav a[aria-current] span:last-child{color:var(--accent)}
-.out{margin-top:auto;padding-top:24px}
-.out button{background:none;border:0}
-main{width:100%;max-width:1440px;padding:32px}
-.head{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px 24px;margin-bottom:24px}
-h1{margin:0;font-size:28px;line-height:32px;font-weight:500}
-.row{display:grid;grid-template-columns:40px minmax(0,5fr) minmax(0,6fr) 144px 56px 112px;gap:24px;
-align-items:center;height:48px;padding:0 12px;border-top:1px solid var(--line);transition:background-color var(--ease)}
-.many .row{grid-template-columns:40px minmax(0,5fr) minmax(0,5fr) 104px 144px 56px 112px}
-a.row:hover{background:var(--raised)}
-.row>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.labels{height:32px;border:0;font-size:12px}
-.labels span{color:var(--muted)}
-.num{color:var(--muted)}
-.title{font-weight:500}
-.brief,.where,.status{color:var(--dim)}
-.pips{letter-spacing:2px;color:var(--dim)}
-.pips .off{color:var(--muted)}
-.status.solved{color:var(--ok)}
-.status.revealed{color:var(--muted)}
-.bar{display:inline-block;vertical-align:middle;width:120px;height:16px;background:#000;
-border:1px solid var(--line)}
-.empty{padding:24px 12px;border-top:1px solid var(--line);color:var(--dim)}
-.empty a,.back:hover{text-decoration:underline;text-underline-offset:4px}
-.back{display:inline-block;margin-bottom:24px;color:var(--dim)}
-.file{max-width:960px}
-.tab{display:inline-block;max-width:80%;padding:8px 20px 4px;background:var(--folder);color:var(--ink);
-border-radius:12px 12px 0 0;font-family:var(--type);overflow-wrap:anywhere}
-.folder{padding:16px;background:linear-gradient(var(--folder),var(--edge));border-radius:0 16px 16px 16px}
-.sheet{padding:32px 40px 40px;background:var(--paper);color:var(--ink);border-radius:4px;
-box-shadow:0 1px 2px rgba(0,0,0,.24)}
-.facts{display:flex;flex-wrap:wrap;gap:4px 24px;margin-top:12px;color:var(--soft)}
-.sheet .pips,.sheet .pips .off,.sheet .status{color:inherit}
-.sheet dl{display:grid;grid-template-columns:120px minmax(0,1fr);gap:20px 24px;margin:32px 0 0;
-padding-top:24px;border-top:1px solid rgba(35,30,22,.2)}
-.sheet dt{color:var(--soft)}
-.sheet dd{margin:0;font-family:var(--type);font-size:15px;overflow-wrap:anywhere}
-.sheet dd div+div{margin-top:4px}
-.sheet .bar{width:240px;border:0}
-.next{margin-top:24px;color:var(--dim)}
-.next code{color:var(--text)}
-.fix{max-width:960px;margin-top:40px}
-.fix h2{margin:0 0 12px;font-size:16px;line-height:24px;font-weight:500}
-.fix h2 .num{margin-left:8px;font-size:13px;font-weight:400}
-pre{margin:0;font-size:13px;line-height:20px;white-space:pre-wrap;overflow-wrap:anywhere}
-.fix .diff{margin-top:16px;padding:16px 20px;background:var(--side);border:1px solid var(--line);border-radius:12px}
-.add{color:var(--ok)}.del{color:var(--bad)}.hunk{color:var(--muted)}
-.login{width:min(400px,100% - 32px);margin:0 auto;padding-top:20vh}
-.login .folder{padding:32px;color:var(--ink)}
-.login p{margin-top:8px}
-.login .bad{font-weight:500;color:#7a1712}
-.login input,.login button{display:block;width:100%;height:44px;border-radius:8px}
-.login input{margin-top:24px;padding:0 12px;background:var(--paper);color:var(--ink);border:1px solid rgba(35,30,22,.3)}
-.login button{margin-top:12px;background:var(--ink);color:var(--paper);border:0;font-weight:500}
-.login :focus-visible{outline-color:var(--ink)}
-@media(max-width:1640px){.brief{display:none}
-.row{grid-template-columns:40px minmax(0,1fr) 144px 56px 112px;gap:16px}
-.many .row{grid-template-columns:40px minmax(0,1fr) 104px 144px 56px 112px}}
-@media(max-width:960px){.app{display:block}
-.side{position:relative;height:auto;padding:12px 16px;border-right:0;border-bottom:1px solid var(--line)}
-.search{margin:12px 0 4px}
-.search input{height:42px;font-size:16px}
-nav h2,.reading nav{display:none}
-nav div{display:flex;gap:4px;overflow-x:auto}
-nav a,nav a+a{width:auto;height:40px;margin:4px 0 0;flex:none}
-.out{position:absolute;top:12px;right:16px;margin:0;padding:0}
-main{padding:24px 16px}
-.labels,.row .culprit,.row .where{display:none}
-.row,.many .row{grid-template-columns:40px minmax(0,1fr) auto;grid-template-rows:20px 20px;gap:4px 8px;
-height:auto;padding:12px 0}
-.row .title{grid-column:2/4}
-.row .pips{grid-column:2;grid-row:2}
-.row .status{grid-column:3;grid-row:2}
-.folder{padding:8px}
-.sheet{padding:24px 16px}
-.sheet dl{grid-template-columns:minmax(0,1fr);gap:4px}
-.sheet dd{margin-bottom:16px}
-.sheet .bar{width:200px}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
-"""
-
-# Lets browsers install the dashboard as an app with its own window and icon.
-ICON = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="512" height="512">'
-        '<rect width="64" height="64" rx="14" fill="#232325"/>'
-        '<path d="M12 20a4 4 0 0 1 4-4h12l5 6h15a4 4 0 0 1 4 4v20a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4z" '
-        'fill="#cfae74"/><path d="M20 33h24v7H20z" fill="#000"/></svg>')
-MANIFEST = json.dumps({
-    "name": "Coldcase", "short_name": "Coldcase", "start_url": "/", "display": "standalone",
-    "background_color": "#141415", "theme_color": "#141415",
-    "icons": [{"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml"}]})
-PUBLIC = {"/style.css": (CSS, "text/css"), "/icon.svg": (ICON, "image/svg+xml"),
-          "/manifest.webmanifest": (MANIFEST, "application/manifest+json")}
-
-
-def page(title, body, side=""):
-    if side:
-        body = f'<div class="app">{side}<main>{body}</main></div>'
-    return (f'<!doctype html><html lang="en"><meta charset="utf-8">'
-            f'<meta name="viewport" content="width=device-width,initial-scale=1">'
-            f'<title>{escape(title)} - Coldcase</title><link rel="stylesheet" href="/style.css">'
-            '<link rel="icon" href="/icon.svg"><link rel="manifest" href="/manifest.webmanifest">'
-            f"{body}</html>")
-
-
 def login_page(error=""):
     note = f'<p class="bad" role="alert">{escape(error)}</p>' if error else ""
     return page("Log in", '<main class="login"><div class="tab">Confidential</div>'
                 '<form class="folder" method="post" action="/login">'
-                '<h1>Coldcase</h1><p>Enter the dashboard password</p>' + note +
-                '<input type="password" name="password" autocomplete="current-password" '
-                'aria-label="Password" required autofocus><button>Log in</button></form></main>')
+                '<h1>Coldcase</h1><p>Log in with your dashboard password</p>' + note +
+                '<label>Username<input name="username" autocomplete="username" autocapitalize="none" '
+                'spellcheck="false" required autofocus></label>'
+                '<label>Password<input type="password" name="password" '
+                'autocomplete="current-password" required></label><button>Log in</button></form></main>')
 
 
-def load_cases(projects):
+def load_cases(projects, user):
     """[(project number, repo, case number, case)], freshly read each time."""
     found = []
     for index, path in enumerate(projects):
+        if not user.may_see(path):
+            continue
         try:
             repo = Repo(path)
             found += [(index, repo, int(n), c) for n, c in Store(repo).cases.items()]
@@ -242,8 +103,13 @@ def select(cases, query, ignore=""):
             and all(w in haystack(repo, c) for w in words)]
 
 
-def sidebar(cases, query, here=True):
-    """Search and filters. Each count is what you get by clicking that link."""
+def sidebar(cases, user, query=None, here=""):
+    """Search and filters. Each count is what you get by clicking that link.
+
+    `query` is None away from the case list, and `here` names the current page.
+    """
+    listing, query = query is not None, query or {}
+
     def group(heading, name, choices):
         pool = select(cases, query, ignore=name)
         links = ""
@@ -251,17 +117,20 @@ def sidebar(cases, query, here=True):
             wanted = {k: query[k] for k in FILTERS if query.get(k)}
             wanted[name] = value
             wanted = {k: v for k, v in wanted.items() if v}
-            current = ' aria-current="true"' if here and query.get(name, "") == value else ""
+            current = admin.current(listing and query.get(name, "") == value)
             links += (f'<a href="/{escape("?" + urlencode(wanted)) if wanted else ""}"{current}>'
                       f"<span>{escape(label)}</span>"
                       f"<span>{len(select(pool, {name: value}))}</span></a>")
         title = f"<h2>{heading}</h2>" if heading else ""
         return f"{title}<div>{links}</div>"
 
+    def link(path, label):
+        return f'<a href="{path}"{admin.current(path == here)}>{label}</a>'
+
     names = sorted({(str(i), repo.root.name) for i, repo, *_ in cases}, key=lambda p: p[1])
     kept = "".join(f'<input type="hidden" name="{k}" value="{escape(query[k])}">'
                    for k in FILTERS[1:] if query.get(k))
-    return (f'<div class="side{"" if here else " reading"}"><a class="brand" href="/">'
+    return (f'<div class="side{"" if listing else " reading"}"><a class="brand" href="/">'
             '<img src="/icon.svg" width="24" height="24" alt="">Coldcase</a>'
             '<form class="search" action="/" method="get" role="search">'
             f'<input type="search" name="q" value="{escape(query.get("q", "").strip())}" '
@@ -271,11 +140,12 @@ def sidebar(cases, query, here=True):
             + group("Projects", "project", [("", "All projects"), *names])
             + group("Difficulty", "level", [("", "Any difficulty"),
                                             *((v, v.capitalize()) for v in LEVELS.values())])
-            + '</nav><form class="out" method="post" action="/logout">'
-              "<button>Log out</button></form></div>")
+            + f'</nav><div class="out">{link("/admin", "Admin") if user.admin else ""}'
+              f'{link("/account", "Account")}'
+              '<form method="post" action="/logout"><button>Log out</button></form></div></div>')
 
 
-def index_page(cases, query):
+def index_page(cases, query, user):
     shown = select(cases, query)
     solved = [c for *_, c in cases if c["status"] == "solved"]
     points = sum(c["score"] for c in solved)
@@ -289,7 +159,9 @@ def index_page(cases, query):
         + (f'<span class="where">{escape(repo.root.name)}</span>' if many else "")
         + f'<span class="culprit">{culprit(c)}</span>{pips(c)}{status_text(c)}</a>'
         for i, repo, n, c in shown)
-    if not cases:
+    if not cases and not user.admin:
+        body = '<p class="empty">No cases yet. An admin can give you access to a project.</p>'
+    elif not cases:
         body = '<p class="empty">No cases yet. Run <code>coldcase scan</code> in a project.</p>'
     elif not shown:
         body = '<p class="empty">No cases match. <a href="/">Show all cases</a></p>'
@@ -304,7 +176,7 @@ def index_page(cases, query):
     title = VIEWS.get(query.get("status", ""), ("", "Cases"))[1]
     head = (f'<div class="head"><h1>{title}</h1><p class="dim">{total}, {len(solved)} solved, '
             f'{points} point{"" if points == 1 else "s"}, rank {escape(rank)}</p></div>')
-    return page(title, head + body, sidebar(cases, query))
+    return page(title, head + body, sidebar(cases, user, query))
 
 
 def items(values):
@@ -319,7 +191,7 @@ def diff_html(text):
     return '<pre class="diff">' + "\n".join(lines) + "</pre>"
 
 
-def case_page(repo, number, case, cases):
+def case_page(repo, number, case, cases, user):
     closed = case["status"] in CLOSED
     body = ('<a class="back" href="/">All cases</a><article class="file">'
             f'<div class="tab">Case {number:03d}, {escape(repo.root.name)}</div>'
@@ -344,7 +216,7 @@ def case_page(repo, number, case, cases):
         how = f"coldcase open {number}" if case["status"] == "new" else "coldcase solve"
         does = "Start this case" if case["status"] == "new" else "Hand in your fix"
         body += f'<p class="next">{does} from your terminal with <code>{how}</code></p>'
-    return page(case["title"], body, sidebar(cases, {}, here=False))
+    return page(case["title"], body, sidebar(cases, user))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -404,21 +276,39 @@ class Handler(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         if url.path in PUBLIC:  # nothing private in these
             return self.send(200, *PUBLIC[url.path])
-        if not self.server.guard.valid(self.token()):
+        user = self.server.guard.user(self.token())
+        if not user:
             if url.path == "/login":
                 return self.send(200, login_page())
             return self.redirect("/login")
         query = {k: v[0] for k, v in parse_qs(url.query).items()}
-        cases = load_cases(self.server.projects())
+        if url.path in admin.PAGES:
+            return self.show(user, url.path, query)
+        cases = load_cases(self.server.projects(), user)
         if url.path == "/":
-            return self.send(200, index_page(cases, query))
+            return self.send(200, index_page(cases, query, user))
         if url.path == "/case":
             for index, repo, number, case in cases:
                 if (str(index), str(number)) == (query.get("p"), query.get("n")):
-                    return self.send(200, case_page(repo, number, case, cases))
+                    return self.send(200, case_page(repo, number, case, cases, user))
+        return self.not_found(cases, user)
+
+    def not_found(self, cases, user):
         return self.send(404, page(
             "Not found", '<h1>Not found</h1><p class="empty"><a href="/">Show all cases</a></p>',
-            sidebar(cases, {}, here=False)))
+            sidebar(cases, user)))
+
+    def show(self, user, path, query, error=""):
+        """An account or admin page. Members can't tell admin pages exist."""
+        cases = load_cases(self.server.projects(), user)
+        screen = admin.PAGES[path]
+        found = screen(self.server, user, query, error) if user.admin or path == "/account" else None
+        if found is None:
+            return self.not_found(cases, user)
+        title, body, refresh = found
+        here = "/account" if path == "/account" else "/admin"
+        return self.send(400 if error else 200,
+                         page(title, body, sidebar(cases, user, here=here), refresh))
 
     do_HEAD = do_GET
 
@@ -433,7 +323,8 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
             length = -1
-        if not 0 <= length <= 4096:
+        user = self.server.guard.user(self.token())
+        if not 0 <= length <= (65536 if user else 4096):
             return self.send(413, "Too large.", "text/plain")
         form = parse_qs(self.rfile.read(length).decode("utf-8", errors="replace"))
         if self.path == "/logout":
@@ -441,11 +332,25 @@ class Handler(BaseHTTPRequestHandler):
             return self.redirect("/login", self.cookie("", 0))
         if self.path == "/login":
             token, error = self.server.guard.login(
-                form.get("password", [""])[0], self.client_address[0])
+                form.get("username", [""])[0], form.get("password", [""])[0],
+                self.client_address[0])
             if token:
                 return self.redirect("/", self.cookie(token, 12 * 3600))
             return self.send(401, login_page(error))
-        return self.send(404, "Not found.", "text/plain")
+        if not user:
+            return self.redirect("/login")
+        action = admin.ACTIONS.get(self.path)
+        if not action or not (user.admin or self.path == "/account"):
+            return self.send(404, "Not found.", "text/plain")
+        back, act = action
+        try:
+            where = act(self.server, user, form, self.client_address[0])
+        except (AuthError, GitHubError) as err:
+            return self.show(user, back, {k: v[0] for k, v in form.items()}, str(err))
+        except OSError as err:
+            return self.show(user, back, {k: v[0] for k, v in form.items()},
+                             f"Couldn't save that: {err.strerror}")
+        return self.redirect(where)
 
 
 class Server(ThreadingHTTPServer):
@@ -457,6 +362,7 @@ class Server(ThreadingHTTPServer):
         if ":" in address[0]:
             self.address_family = socket.AF_INET6
         self.guard, self.projects, self.hosts, self.secure = guard, projects, hosts, secure
+        self.github = GitHub()
         super().__init__(address, Handler)
 
     def handle_error(self, request, client_address):

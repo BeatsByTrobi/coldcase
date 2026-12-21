@@ -332,9 +332,7 @@ def manage_app(args):
         raise UserError("--install serves this computer only. Use Docker or run "
                         "`coldcase dashboard` yourself to reach it from elsewhere.")
     # The background copy can't ask for a password, so settle it now.
-    record = auth.load_record()
-    if os.environ.get("COLDCASE_PASSWORD"):
-        auth.save(record)
+    auth.open_accounts()
     service.install(args.port)
     ui.ok(f"Installed. Your dashboard is at {ui.command(f'http://127.0.0.1:{args.port}')}")
     ui.tip("It starts by itself when you log in.")
@@ -355,8 +353,8 @@ def watch_for_stop(server):
 
 def cmd_dashboard(args):
     if args.set_password:
-        auth.ask_password()
-        ui.ok("Password saved. Restart a running dashboard to use it.")
+        auth.ask_password(auth.Accounts(), args.set_password)
+        ui.ok(f"Password saved for {args.set_password}.")
         return 0
     extra = [str(Repo(Path(path)).root) for path in args.project or []]
     try:
@@ -374,7 +372,7 @@ def cmd_dashboard(args):
 
     try:
         server = dashboard.create(
-            auth.Guard(auth.load_record()), known, args.host, args.port, args.cert, args.key,
+            auth.Guard(auth.open_accounts()), known, args.host, args.port, args.cert, args.key,
             args.allow_host or [], args.behind_proxy, args.allow_http)
     except (ValueError, auth.AuthError) as err:
         raise UserError(str(err))
@@ -385,6 +383,8 @@ def cmd_dashboard(args):
     if args.host in ("0.0.0.0", "::"):
         host = args.allow_host[0]
     ui.ok(f"Dashboard running at {ui.command(f'{scheme}://{host}:{server.server_port}')}")
+    if len(server.guard.accounts.users) == 1:
+        ui.tip(f"Log in as {next(iter(server.guard.accounts.users))}.")
     ui.tip("Press Ctrl+C to stop.")
     sys.stdout.flush()
     if args.service and sys.platform == "win32":
@@ -462,7 +462,8 @@ def build_parser():
                    help="run in the background and start when you log in")
     p.add_argument("--uninstall", action="store_true", help="remove the background app")
     p.add_argument("--status", action="store_true", help="say whether it is installed")
-    p.add_argument("--set-password", action="store_true", help="change the password and exit")
+    p.add_argument("--set-password", nargs="?", const=auth.FIRST_ADMIN, metavar="USERNAME",
+                   help="change an account's password and exit (default: admin)")
     p.add_argument("--port", type=int, default=8420, help="port to listen on (default 8420)")
     p.add_argument("--host", default="127.0.0.1",
                    help="address to listen on (default 127.0.0.1, this computer only)")

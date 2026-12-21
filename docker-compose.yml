@@ -4,11 +4,18 @@ services:
     ports:
       - "127.0.0.1:8420:8420"
     environment:
+      # The password of the account called admin.
       COLDCASE_PASSWORD: ${COLDCASE_PASSWORD:?set a password of at least 10 characters}
     volumes:
       # The folder that holds your scanned projects. Read-only.
       - "${PROJECTS:-.}:/projects:ro"
+      # Accounts, and the GitHub link if you make one.
+      - data:/home/coldcase/.coldcase
+    tmpfs: /tmp
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
+
+volumes:
+  data:

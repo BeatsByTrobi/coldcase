@@ -129,7 +129,8 @@ Your case folders stay in `~/.coldcase` until you delete them.
 
 ## Dashboard
 
-A self-hosted web app for searching and browsing your cases, on your own machine.
+A self-hosted web app for searching and browsing your cases, on your own machine,
+with accounts for the people you share it with.
 
 <img width="830" alt="The dashboard: search and filters on the left, and a list of cases with the culprit blacked out" src="./.github/screenshots/dashboard.png">
 
@@ -143,9 +144,9 @@ Install it as a background app that starts when you log in:
 coldcase dashboard --install
 ```
 
-It asks you to choose a password, then runs at <http://127.0.0.1:8420>. To get its
-own window and icon, open that page in Chrome or Edge and choose **Install** from
-the browser's menu.
+It asks you to choose a password, then runs at <http://127.0.0.1:8420>. Log in as
+`admin`. To get its own window and icon, open that page in Chrome or Edge and
+choose **Install** from the browser's menu.
 
 It shows every project you scan from now on. To add one you scanned before:
 
@@ -158,10 +159,34 @@ coldcase dashboard --project path/to/project
 | `coldcase dashboard` | Run it in this terminal until you press Ctrl+C |
 | `coldcase dashboard --install` | Run it in the background, starting at login |
 | `coldcase dashboard --uninstall` | Remove the background app |
-| `coldcase dashboard --set-password` | Change the password, then restart the app |
+| `coldcase dashboard --set-password` | Change the password of `admin`, for example if you forgot it |
+| `coldcase dashboard --set-password NAME` | Change someone else's password |
 
 Linux needs systemd for `--install`. On a server where nobody stays logged in, also
 run `loginctl enable-linger`.
+
+### Accounts
+
+Under **Admin** you can add accounts, choose what each one sees, set a new password
+or remove someone. Changes apply at once.
+
+- **Admins** see every project and manage accounts and GitHub.
+- **Members** see only the projects you tick for them, and can change their own password.
+
+Everyone who can see a project shares its cases and score.
+
+### Link GitHub
+
+Under **Admin → GitHub**, paste a
+[fine-grained token](https://github.com/settings/personal-access-tokens/new) with
+read-only access to *Contents*. You can then browse your repositories and add them.
+
+Added repositories are saved in `~/.coldcase/github/`. The dashboard never runs their
+code, so finding cases takes one step in a terminal: open that folder, install the
+project's dependencies and run `coldcase scan`. The page shows the exact commands.
+
+The token is saved on your machine in `~/.coldcase/github.json`, readable only by your
+user, and is sent only to GitHub.
 
 ### Docker
 
@@ -172,16 +197,20 @@ COLDCASE_PASSWORD='choose a long password' PROJECTS=~/code docker compose up -d
 ```
 
 `PROJECTS` is the folder that holds your scanned projects. It is mounted read-only,
-and the dashboard is published to this computer only, at <http://localhost:8420>.
+and the dashboard is published to this computer only, at <http://localhost:8420>. Log
+in as `admin` with `COLDCASE_PASSWORD`. Accounts are kept in a Docker volume. The image
+has no tools for scanning, so scan on your own machine.
 
 ### Security
 
-- A password of at least 10 characters is required. Only a salted hash is saved.
+- Passwords need at least 10 characters. Only salted hashes are saved.
 - Five wrong guesses lock that address out for 15 minutes.
 - It listens on your own computer only, unless you say otherwise.
-- It is read-only: nothing in the browser can run code or change a case.
+- Nothing in the browser can run a project's code or change a case.
+- Removing someone or changing their password logs them out at once.
 - Answers to unsolved cases are never sent to the browser.
-- The pages use no JavaScript and load nothing from other sites.
+- The pages use no JavaScript and load nothing from other sites. Coldcase itself
+  contacts GitHub only if you link it.
 
 To reach it from other computers you need HTTPS. Either give it a certificate:
 
@@ -300,6 +329,9 @@ pytest
 ```
 
 On Windows, activate with `.venv\Scripts\activate` instead.
+
+The public website is in [`website/`](website/). It is plain HTML and CSS, separate
+from the dashboard.
 
 <details>
 <summary>Making a release</summary>
