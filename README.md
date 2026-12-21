@@ -1,119 +1,223 @@
-# Coldcase
+# 🔎 Coldcase
 
-Solve your codebase's old bugs as detective cases.
+[![Tests](https://github.com/BeatsByTrobi/coldcase/actions/workflows/tests.yml/badge.svg)](https://github.com/BeatsByTrobi/coldcase/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Coldcase finds bugs your project has already fixed, puts the code back to just
-before the fix, and challenges you to crack the case. Use it to learn an
-unfamiliar codebase or to keep your debugging sharp.
+**Solve your codebase's old bugs as detective cases.**
+
+Every project has a pile of bugs that somebody already tracked down and fixed.
+Coldcase digs them out of your git history, puts the code back to just before the
+fix, and hands you the case. You get a failing test, a list of suspects and a clock.
+
+Use it to:
+
+- **Learn a new codebase** by seeing how it really breaks
+- **Practise debugging** on real code instead of toy exercises
+- **Challenge your team** to beat the person who fixed it first
+
+## A case from start to finish
+
+This one is a real bug from [Click](https://github.com/pallets/click). The output
+is shortened.
 
 ```text
-$ coldcase open
-CASE #0001: "The Tax Is Percentage Affair"
-Reported:   wrong total from █████
-Evidence:   1 failing test(s)
-              tests.test_shop::test_tax_is_percentage
-Suspects:   shop.py
-            till.py
-Difficulty: ★☆☆  (par 10 min)
+$ coldcase scan
+Searching the archives of click...
+  #0001 ★★★ The Mystery of the Option Names Collide After Normalization
+  #0002 ★★☆ The Curious Case of the Missing Envvar Sequence
+  #0003 ★★★ The Curious Case of the Make Default Short Help
+
+$ coldcase open 2
+CASE #0002: "The Curious Case of the Missing Envvar Sequence"
+Reported:   Fix `show_envvar` output for a sequence or an empty `envvar`
+Evidence:   9 failing test(s)
+Suspects:   src/click/core.py
+            src/click/formatting.py
+            src/click/globals.py
+            src/click/utils.py
+Difficulty: ★★☆  (par 25 min)
+
+The scene:  ~/.coldcase/click/case-0002
+```
+
+Go to that folder, open it in your editor and start digging. Stuck? Ask for a hint.
+
+```text
+$ coldcase hint
+Hint 1: The culprit is hiding in
+  src/click/core.py
+
+$ coldcase solve
+CASE CLOSED in 18 min. 80 points.
+Compare with the original fix? [Y/n]
 ```
 
 ## Install
 
-You need git and Python 3.9 or newer.
+You need [git](https://git-scm.com/downloads) and
+[Python](https://www.python.org/downloads/) 3.9 or newer.
 
-Linux and macOS:
+**Linux and macOS**
 
 ```bash
 curl -fsSL https://github.com/BeatsByTrobi/coldcase/releases/latest/download/install.sh | sh
 ```
 
-Windows (PowerShell):
+**Windows (PowerShell)**
 
 ```powershell
 irm https://github.com/BeatsByTrobi/coldcase/releases/latest/download/install.ps1 | iex
 ```
 
-That gives you a `coldcase` command that works in any folder. Run the same line
-again to update. Don't use `pip install coldcase`: that name on PyPI belongs to
-another project.
+This adds a `coldcase` command that works in any folder. If your terminal can't
+find it, open a new one. To update, run the same line again.
 
-To uninstall on Linux or macOS (use `/usr/local/bin` if you installed as root):
+> [!NOTE]
+> Don't use `pip install coldcase`. That name on PyPI belongs to another project.
+
+## Quick start
+
+> [!WARNING]
+> Only scan projects you trust. Scanning runs the project's old code and tests on
+> your computer, without a security sandbox.
+
+1. Go to a Python project that uses pytest, and activate its virtual environment.
+2. Find some cases:
+
+   ```bash
+   coldcase scan
+   ```
+
+3. Open the easiest one:
+
+   ```bash
+   coldcase open
+   ```
+
+4. Fix the bug in the folder it prints, then run this in that folder:
+
+   ```bash
+   coldcase solve
+   ```
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `coldcase scan` | Find playable bugs in the git history |
+| `coldcase list` | Show your cases and total score |
+| `coldcase open [number]` | Start a case; without a number, the easiest new one |
+| `coldcase hint` | Get the next hint |
+| `coldcase solve` | Check your fix |
+| `coldcase reveal` | Show the original fix |
+
+Useful options:
+
+| Option | What it does |
+| --- | --- |
+| `scan --limit 10` | Look for up to 10 new cases (default 5) |
+| `scan --max-checks 200` | Search further back in the history (default 50 commits) |
+| `scan --python PATH` | Use a specific Python to run the project's tests |
+| `scan -v` | Say why each commit was skipped |
+| `open --dir FOLDER` | Put the case somewhere other than `~/.coldcase` |
+| `open 2 --restart` | Throw away your changes to case 2 and start over |
+| `reveal --yes` | Give up on an open case and see the answer |
+
+## Scoring
+
+Every case starts at 100 points, and a solved case is always worth at least 10.
+
+| | Cost |
+| --- | --- |
+| Hint 1: the file | 20 points |
+| Hint 2: the function | 20 points |
+| Hint 3: the original commit message | 20 points |
+| Each minute over par | 1 point, up to 30 |
+
+Par is 10 minutes for ★☆☆, 25 for ★★☆ and 45 for ★★★. Wrong answers are free.
+Giving up scores nothing.
+
+## How it works
+
+1. **Find.** Coldcase looks for small commits that sound like a bug fix and change
+   both the code and a test.
+2. **Prove.** It runs the new tests on the code before and after the fix. A commit
+   only becomes a case if a test fails before and passes after, so every case has
+   a known solution.
+3. **Hide.** Your case folder is a fresh git repo with no history to peek at. Names
+   that point to the culprit are blacked out of the report, though test names can
+   still be a clue.
+4. **Judge.** `solve` checks a copy of your work against the original tests, so
+   editing the tests won't help. You also can't break tests that passed before.
+
+Coldcase doesn't change your project's files. It keeps its records in
+`.git/coldcase/`, and puts cases in their own folders. There's no account, no AI and
+no tracking.
+
+## Troubleshooting
+
+**`pytest is not installed for ...`**
+Coldcase is using the wrong Python. Activate the project's virtual environment, or
+pass `--python`. It looks for an active environment first, then a `.venv` or `venv`
+folder in the project.
+
+**No cases found**
+Run `coldcase scan -v` to see why commits were skipped. Common reasons are fixes
+without a test, and old commits that need older dependencies. `--max-checks`
+searches further back.
+
+**Scanning is slow**
+Each check runs whole test files, sometimes twice. Try `--limit 1`.
+
+## Limits
+
+- It only works with Python projects that use pytest.
+- The fix and its test must be in the same commit.
+- Projects with compiled extensions or generated code may not work.
+- Difficulty is a rough guess based on the size of the fix.
+
+## Uninstall
+
+Linux and macOS (if you installed as root, it's in `/usr/local/bin`):
 
 ```bash
 rm ~/.local/bin/coldcase
 ```
 
-On Windows:
+Windows:
 
 ```powershell
 Remove-Item -Recurse "$env:LOCALAPPDATA\Programs\coldcase"
 ```
 
-## Play
+Your case folders stay in `~/.coldcase` until you delete them.
 
-Run these inside a Python project that uses pytest:
+## Contributing
 
-| Command | What it does |
-| --- | --- |
-| `coldcase scan` | Finds playable bugs in the git history |
-| `coldcase list` | Shows your cases and total score |
-| `coldcase open [n]` | Starts a case, the easiest new one by default |
-| `coldcase hint` | Names the file, then the function, then shows the original commit message |
-| `coldcase solve` | Checks your fix |
-| `coldcase reveal` | Shows the original fix (`--yes` to give up on an open case) |
-
-`open` creates a separate folder in `~/.coldcase/<project>/`. Fix the bug there
-in your own editor, and run `hint` and `solve` from there.
-
-You start with 100 points. Each hint costs 20, and each minute over par costs 1,
-up to 30.
-
-**Only scan projects you trust.** Scanning runs the project's old code and tests
-on your machine, without a security sandbox.
-
-## How it works
-
-1. `scan` looks for small commits whose message sounds like a bug fix and that
-   change both source code and a pytest file.
-2. It runs the fix's tests on the code before and after the fix. A commit becomes
-   a case only if a test fails before and passes after.
-3. The case folder is a new git repo with a single commit, so its history can't
-   give the answer away. Names from the fix are blacked out of the description.
-4. `solve` tests a copy of your work with the original tests restored. The failing
-   tests must pass, and tests that already passed must still pass.
-
-Your checkout is never changed. Cases are stored in `.git/coldcase/`. Nothing is
-sent over the network by Coldcase itself.
-
-## Troubleshooting
-
-- **Which Python?** Coldcase uses the active virtualenv, then the project's
-  `.venv` or `venv`, then its own Python. Override it with
-  `coldcase scan --python path/to/python`. It needs pytest and the project's
-  dependencies.
-- **No cases found?** `coldcase scan -v` says why each commit was skipped. Old
-  commits often need old dependencies. `--max-checks` searches further back.
-- **Slow scan?** Each check runs whole test files. Lower `--limit` or `--timeout`.
-
-## Limits
-
-- Python and pytest only.
-- The fix and its test must be in the same commit.
-- Projects with compiled extensions or generated source files may not work.
-- Difficulty is a rough guess from the size of the fix.
-
-## Develop
+Bug reports and pull requests are welcome. Coldcase is plain Python with no runtime
+dependencies. To work on it:
 
 ```bash
+git clone https://github.com/BeatsByTrobi/coldcase
+cd coldcase
+python -m venv .venv
+source .venv/bin/activate
 pip install -e '.[dev]'
-```
-
-```bash
 pytest
 ```
 
-To release, change `__version__` in `src/coldcase/__init__.py`, then
-publish a GitHub release with a matching new tag such as `v0.2.0`. GitHub builds
-the files and attaches them.
+On Windows, activate with `.venv\Scripts\activate` instead.
 
-MIT licensed.
+<details>
+<summary>Making a release</summary>
+
+1. Change `__version__` in `src/coldcase/__init__.py` and push it.
+2. Publish a GitHub release with a matching new tag, such as `v0.2.0`.
+
+GitHub then builds the install files and attaches them to the release.
+
+</details>
+
+## License
+
+[MIT](LICENSE)
