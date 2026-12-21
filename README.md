@@ -9,6 +9,8 @@
   ·
   <a href="#quick-start">Docs</a>
   ·
+  <a href="#dashboard">Dashboard</a>
+  ·
   <a href="#troubleshooting">FAQ</a>
 </p>
 
@@ -125,6 +127,68 @@ Your case folders stay in `~/.coldcase` until you delete them.
    coldcase solve
    ```
 
+## Dashboard
+
+A self-hosted web app for searching and browsing your cases, on your own machine.
+
+<img width="830" alt="The dashboard, with totals, a search bar, filters and a list of cases" src="./.github/screenshots/dashboard.png">
+
+Install it as a background app that starts when you log in:
+
+```sh
+coldcase dashboard --install
+```
+
+It asks you to choose a password, then runs at <http://127.0.0.1:8420>. To get its
+own window and icon, open that page in Chrome or Edge and choose **Install** from
+the browser's menu.
+
+It shows every project you scan from now on. To add one you scanned before:
+
+```sh
+coldcase dashboard --project path/to/project
+```
+
+| Command | What it does |
+| --- | --- |
+| `coldcase dashboard` | Run it in this terminal until you press Ctrl+C |
+| `coldcase dashboard --install` | Run it in the background, starting at login |
+| `coldcase dashboard --uninstall` | Remove the background app |
+| `coldcase dashboard --set-password` | Change the password, then restart the app |
+
+Linux needs systemd for `--install`. On a server where nobody stays logged in, also
+run `loginctl enable-linger`.
+
+### Docker
+
+```sh
+git clone https://github.com/BeatsByTrobi/coldcase
+cd coldcase
+COLDCASE_PASSWORD='choose a long password' PROJECTS=~/code docker compose up -d
+```
+
+`PROJECTS` is the folder that holds your scanned projects. It is mounted read-only,
+and the dashboard is published to this computer only, at <http://localhost:8420>.
+
+### Security
+
+- A password of at least 10 characters is required. Only a salted hash is saved.
+- Five wrong guesses lock that address out for 15 minutes.
+- It listens on your own computer only, unless you say otherwise.
+- It is read-only: nothing in the browser can run code or change a case.
+- Answers to unsolved cases are never sent to the browser.
+- The pages use no JavaScript and load nothing from other sites.
+
+To reach it from other computers you need HTTPS. Either give it a certificate:
+
+```sh
+coldcase dashboard --host 0.0.0.0 --allow-host myserver.lan --cert cert.pem --key key.pem
+```
+
+or keep it on 127.0.0.1 and put a reverse proxy such as Caddy in front, adding
+`--behind-proxy --allow-host your.domain`. A VPN is safer still than opening it to
+the internet.
+
 ## Commands
 
 | Command | What it does |
@@ -136,6 +200,7 @@ Your case folders stay in `~/.coldcase` until you delete them.
 | `coldcase hint` | Get the next hint |
 | `coldcase solve` | Check your fix |
 | `coldcase reveal` | Show the original fix |
+| `coldcase dashboard` | Search your cases in a web app |
 
 Useful options:
 
@@ -183,8 +248,8 @@ Inspector (800) and Legend (2000).
    editing the tests won't help. You also can't break tests that passed before.
 
 Coldcase doesn't change your project's files. It keeps its records in
-`.git/coldcase/`, and puts cases in their own folders. There's no account, no AI and
-no tracking.
+`.git/coldcase/`, and puts cases in their own folders. There's no AI and no
+tracking.
 
 ## Troubleshooting
 

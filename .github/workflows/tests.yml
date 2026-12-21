@@ -76,6 +76,22 @@ jobs:
           "$HOME/.local/bin/coldcase" dashboard --uninstall
           sleep 2
           if curl -s http://127.0.0.1:8420/login; then echo "still running"; exit 1; fi
+      - name: Install with irm in Windows PowerShell, twice
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $server = Start-Process python -ArgumentList '-m http.server 8765 --bind 127.0.0.1 --directory dist' -PassThru
+          Start-Sleep 3
+          irm "$env:COLDCASE_URL/install.ps1" | iex
+          irm "$env:COLDCASE_URL/install.ps1" | iex
+          coldcase --version
+          if ($LASTEXITCODE -ne 0) { throw 'coldcase did not run' }
+          $hits = @([Environment]::GetEnvironmentVariable('Path', 'User') -split ';' | Where-Object { $_ -like '*\Programs\coldcase' })
+          if ($hits.Count -ne 1) { throw "PATH has $($hits.Count) coldcase entries" }
+          coldcase list
+          if ($LASTEXITCODE -ne 2) { throw 'exit code was lost' }
+          Stop-Process $server
+          exit 0
       - name: Install the dashboard app, reach it, remove it (Windows)
         if: runner.os == 'Windows'
         shell: powershell
@@ -92,22 +108,6 @@ jobs:
           $alive = $true
           try { Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8420/login | Out-Null } catch { $alive = $false }
           if ($alive) { throw 'still running' }
-          exit 0
-      - name: Install with irm in Windows PowerShell, twice
-        if: runner.os == 'Windows'
-        shell: powershell
-        run: |
-          $server = Start-Process python -ArgumentList '-m http.server 8765 --bind 127.0.0.1 --directory dist' -PassThru
-          Start-Sleep 3
-          irm "$env:COLDCASE_URL/install.ps1" | iex
-          irm "$env:COLDCASE_URL/install.ps1" | iex
-          coldcase --version
-          if ($LASTEXITCODE -ne 0) { throw 'coldcase did not run' }
-          $hits = @([Environment]::GetEnvironmentVariable('Path', 'User') -split ';' | Where-Object { $_ -like '*\Programs\coldcase' })
-          if ($hits.Count -ne 1) { throw "PATH has $($hits.Count) coldcase entries" }
-          coldcase list
-          if ($LASTEXITCODE -ne 2) { throw 'exit code was lost' }
-          Stop-Process $server
           exit 0
 
   docker:
