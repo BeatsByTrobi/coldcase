@@ -140,3 +140,9 @@ jobs:
           Get-Content "$env:LOCALAPPDATA\Programs\coldcase\coldcase.cmd"
           Stop-Process $server
           exit 0
+      - name: Show what was installed
+        if: failure()
+        shell: powershell
+        run: |
+          [Environment]::GetEnvironmentVariable('Path', 'User') -split ';'
+          Get-ChildItem -ErrorAction SilentlyContinue "$env:LOCALAPPDATA\Programs\Python", 'C:\Program Files\Python313' | Format-Table FullName

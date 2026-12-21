@@ -26,9 +26,10 @@ function Install-Missing($name, $id, $page) {
     }
     Write-Host "$name is missing. Installing it with winget (Windows may ask for permission)..."
     winget install --exact --id $id --source winget --silent --accept-package-agreements --accept-source-agreements | Out-Host
-    # This window still has the old PATH, so add what the install put there.
+    # This window still has the old PATH, so add what the install put there. It
+    # goes first, or Windows' fake python.exe would hide the new one.
     $saved = foreach ($scope in 'Machine', 'User') { [Environment]::GetEnvironmentVariable('Path', $scope) }
-    $env:Path = (@($env:Path) + $saved | Where-Object { $_ }) -join ';'
+    $env:Path = (@($saved) + $env:Path | Where-Object { $_ }) -join ';'
 }
 
 function Install-Coldcase {
