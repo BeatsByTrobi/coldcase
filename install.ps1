@@ -19,6 +19,8 @@ function Find-Python {
 }
 
 function Install-Missing($name, $id, $page) {
+    # Where winget lives; some PCs don't have this folder on PATH.
+    $env:Path = "$env:Path;$env:LOCALAPPDATA\Microsoft\WindowsApps"
     if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
         throw "coldcase: $name is required. Install it from $page, open a new window, then try again."
     }
