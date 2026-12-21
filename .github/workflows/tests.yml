@@ -117,12 +117,14 @@ jobs:
           Start-Sleep 3
           Start-Process 'C:\Program Files\Git\unins000.exe' -ArgumentList '/VERYSILENT /NORESTART' -Wait
           Get-Command py -All -ErrorAction SilentlyContinue | ForEach-Object { Rename-Item $_.Source 'py-hidden.exe' }
-          $drop = { param($p) ($p -split ';' | Where-Object { $_ -and -not (Test-Path (Join-Path $_ 'python.exe')) -and -not (Test-Path (Join-Path $_ 'git.exe')) }) -join ';' }
+          # WindowsApps stays: it holds winget, next to Windows' fake python.exe.
+          $drop = { param($p) ($p -split ';' | Where-Object { $_ -like '*WindowsApps*' -or $_ -and -not (Test-Path (Join-Path $_ 'python.exe')) -and -not (Test-Path (Join-Path $_ 'git.exe')) }) -join ';' }
           foreach ($scope in 'Machine', 'User') {
             [Environment]::SetEnvironmentVariable('Path', (& $drop ([Environment]::GetEnvironmentVariable('Path', $scope))), $scope)
           }
           $env:Path = & $drop $env:Path
-          foreach ($c in 'git', 'python', 'py') { if (Get-Command $c -ErrorAction SilentlyContinue) { throw "$c is still here" } }
+          foreach ($c in 'git', 'python', 'py') { if (Get-Command $c -ErrorAction SilentlyContinue | Where-Object { $_.Source -notlike '*WindowsApps*' }) { throw "$c is still here" } }
+          Get-Command winget, python -All -ErrorAction SilentlyContinue | Format-Table Source
           irm "$env:COLDCASE_URL/install.ps1" | iex
           git --version
           coldcase --version
