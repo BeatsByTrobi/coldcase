@@ -21,6 +21,15 @@ def slug(name):
     return text[:60]
 
 
+def inside(repo, path):
+    """Whether a path really is in the project. Git can hold links to anywhere."""
+    try:
+        path.resolve().relative_to(repo.root.resolve())
+        return True
+    except (ValueError, OSError, RuntimeError):
+        return False
+
+
 def read(path):
     """A checked trail. The file comes with the project, so trust nothing in it."""
     try:
@@ -38,6 +47,8 @@ def load(repo):
     """Every readable trail in the project."""
     found = []
     for path in sorted((repo.root / FOLDER).glob("*.json")):
+        if not inside(repo, path):
+            continue
         try:
             found.append(read(path))
         except TrailError:
@@ -47,13 +58,15 @@ def load(repo):
 
 def find(repo, name):
     path = repo.root / FOLDER / f"{slug(name)}.json"
-    if not path.is_file():
+    if not path.is_file() or not inside(repo, path):
         raise TrailError(f"there is no trail called {name}. Run `coldcase trail` to see them.")
     return read(path)
 
 
 def create(repo, name, cases, about):
     path = repo.root / FOLDER / f"{slug(name)}.json"
+    if not inside(repo, path):
+        raise TrailError(f"{FOLDER} leads outside the project")
     if path.exists():
         raise TrailError(f"{path} already exists. Delete it first to replace it.")
     path.parent.mkdir(parents=True, exist_ok=True)

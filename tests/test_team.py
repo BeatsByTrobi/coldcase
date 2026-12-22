@@ -163,3 +163,31 @@ def test_the_extension_has_the_same_version():
     from coldcase import __version__
     package = Path(__file__).parent.parent / "vscode/package.json"
     assert json.loads(package.read_text(encoding="utf-8"))["version"] == __version__
+
+
+def link(place, target):
+    try:
+        place.symlink_to(target)
+    except OSError:
+        pytest.skip("this system doesn't allow symlinks")
+
+
+@pytest.mark.parametrize("whole_folder", [True, False])
+def test_trails_never_come_from_outside_the_project(repo, tmp_path, whole_folder):
+    secret = tmp_path / "secret" / trails.FOLDER
+    secret.mkdir(parents=True)
+    (secret / "plan.json").write_text(json.dumps({"name": "Secret plan", "cases": []}))
+    folder = repo / trails.FOLDER
+    if whole_folder:
+        folder.parent.mkdir()
+        link(folder, secret)
+    else:
+        folder.mkdir(parents=True)
+        link(folder / "plan.json", secret / "plan.json")
+    assert trails.load(Repo(repo)) == []
+    with pytest.raises(trails.TrailError):
+        trails.find(Repo(repo), "plan")
+    if whole_folder:
+        with pytest.raises(trails.TrailError):
+            trails.create(Repo(repo), "New", [], "")
+        assert not (secret / "new.json").exists()

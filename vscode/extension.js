@@ -17,13 +17,16 @@ const changed = new vscode.EventEmitter();
 const command = () => vscode.workspace.getConfiguration('coldcase').get('path') || 'coldcase';
 const folder = () => vscode.workspace.workspaceFolders?.find((f) => f.uri.scheme === 'file')?.uri.fsPath;
 
+// Stops Windows from running a coldcase.cmd that a project has in its own folder.
+const SAFE = { NoDefaultCurrentDirectoryInExePath: '1' };
+
 /** Run coldcase quietly. Resolves to { code, out, err }; code is 'ENOENT' when it isn't installed. */
 function run(args) {
   const windows = process.platform === 'win32'; // where the command is a .cmd file
   return new Promise((resolve) => {
     execFile(windows ? `"${command()}"` : command(), args, {
       cwd: folder(), shell: windows, windowsHide: true, maxBuffer: 1 << 26,
-      env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
+      env: { ...process.env, ...SAFE, PYTHONIOENCODING: 'utf-8' },
     }, (error, out, err) => resolve({ code: error ? error.code : 0, out, err }));
   });
 }
@@ -31,7 +34,7 @@ function run(args) {
 /** Run coldcase in the terminal, where its boxes, colours and questions work. */
 async function show(name, args) {
   const task = new vscode.Task({ type: 'coldcase' }, vscode.TaskScope.Workspace, name, 'Coldcase',
-    new vscode.ShellExecution(command(), args, { cwd: folder() }));
+    new vscode.ShellExecution(command(), args, { cwd: folder(), env: SAFE }));
   task.presentationOptions = { clear: true, focus: true, showReuseMessage: false };
   const done = new Promise((resolve) => {
     const listener = vscode.tasks.onDidEndTaskProcess((event) => {

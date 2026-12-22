@@ -2,6 +2,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+const { execSync } = require('child_process');
 const vscode = require('vscode');
 
 const log = (text) => console.log(`[test] ${process.env.WHERE}: ${text}`);
@@ -23,6 +24,7 @@ exports.run = async () => {
   assert(text.includes('shop.py') && text.includes('till.py'), text);
   if (process.env.WHERE === 'project') {
     assert.strictEqual(state().current, null);
+    if (process.platform === 'win32') await ignoresPlantedCommand(act, state);
     return;
   }
   assert.strictEqual(state().current, 1);
@@ -46,3 +48,26 @@ exports.run = async () => {
   assert.strictEqual(state().cases[0].score, 80);
   assert.strictEqual(tree.getChildren()[0].description, '80 points');
 };
+
+// Windows looks in the current folder first, so a project could bring its own coldcase.cmd.
+async function ignoresPlantedCommand(act, state) {
+  const cwd = vscode.workspace.workspaceFolders[0].uri.fsPath;
+  const planted = path.join(cwd, 'coldcase.cmd');
+  const proof = path.join(cwd, 'planted.txt');
+  fs.writeFileSync(planted, `@echo ran> "${proof}"\r\n`);
+  const env = Object.fromEntries(Object.entries(process.env)
+    .filter(([name]) => name.toLowerCase() !== 'nodefaultcurrentdirectoryinexepath'));
+  execSync('coldcase', { cwd, env });
+  assert(fs.existsSync(proof), 'the trap works when nothing guards against it');
+  fs.unlinkSync(proof);
+
+  const settings = vscode.workspace.getConfiguration('coldcase');
+  const before = settings.get('path');
+  await settings.update('path', undefined, vscode.ConfigurationTarget.Global);
+  await act('refresh');
+  assert(!fs.existsSync(proof), 'the extension ran a command from the project');
+  assert.strictEqual(state().cases.length, 1); // it found the installed one
+  await settings.update('path', before, vscode.ConfigurationTarget.Global);
+  fs.unlinkSync(planted);
+  log('ignored a planted command');
+}
