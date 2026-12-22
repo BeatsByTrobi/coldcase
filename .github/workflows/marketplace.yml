@@ -1,0 +1,38 @@
+name: Marketplace
+
+# Puts the released VS Code extension in the Marketplace, with no stored token:
+# the publisher page trusts this workflow under "Trusted Publishing".
+# It follows each release once the extension is listed. Run it by hand to try sooner.
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency: marketplace
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Publish the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_run ] &&
+             ! npx --yes @vscode/vsce@4 show beatsbytrobi.coldcase --json | grep -q '"extensionId"'; then
+            echo "::notice::The extension is not in the Marketplace yet. Run this workflow by hand once the publisher is set up."
+            exit 0
+          fi
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern coldcase-vscode.vsix
+          npx --yes @vscode/vsce@4 publish --oidc --skip-duplicate --packagePath coldcase-vscode.vsix
