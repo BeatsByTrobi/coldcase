@@ -64,6 +64,8 @@ figcaption{margin-top:12px;font-size:14px;color:var(--dim)}
 .commands dt,code,pre{font-family:var(--type)}
 .commands dd{color:var(--dim)}
 #dashboard img{margin-top:40px;border:1px solid var(--line);border-radius:12px}
+#watch h2+p{margin-top:16px}
+video{display:block;width:100%;height:auto;margin-top:40px;border:1px solid var(--line);border-radius:12px;background:var(--deep)}
 .points{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px;margin-top:24px;list-style:none;color:var(--dim);font-size:15px;line-height:24px}
 .installs{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;margin-top:32px}
 pre{margin:8px 0 0;padding:16px 20px;overflow-x:auto;background:var(--deep);border:1px solid var(--line);

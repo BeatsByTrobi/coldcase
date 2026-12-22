@@ -27,6 +27,11 @@ was, and asks you to solve the case. All in your **own** terminal and editor.
 </div>
 
 <div align="center">
+  <img src="./.github/screenshots/demo.gif" width="960" alt="A case being solved in the terminal: reading the case file, accusing a suspect, fixing the bug and closing the case">
+  <br><sub>This is <code>coldcase demo</code>, a small case you can play right after installing.</sub>
+</div>
+
+<div align="center">
   <table>
     <tr>
       <td colspan="2">
@@ -106,6 +111,14 @@ Your case folders stay in `~/.coldcase` until you delete them.
 </details>
 
 ## Quick start
+
+To try it first, play the practice case. It needs no project and no setup:
+
+```bash
+coldcase demo
+```
+
+Then use your own bugs:
 
 1. Go to a project with its dependencies installed. Coldcase works with:
    - **Python**, tested with pytest. Activate the project's virtual environment first.
@@ -273,6 +286,7 @@ the internet.
 | Command | What it does |
 | --- | --- |
 | `coldcase` | Show the home screen |
+| `coldcase demo` | Play a small practice case, without any setup |
 | `coldcase scan` | Find playable bugs in the git history |
 | `coldcase list [--json]` | Show your cases, total score and rank |
 | `coldcase open [number]` | Start a case; without a number, the easiest new one |
@@ -299,6 +313,7 @@ Useful options:
 | `scan --timeout 300` | Allow more seconds for each test run (default 120); `solve` takes it too |
 | `open --dir FOLDER` | Put the case somewhere other than `~/.coldcase` |
 | `open 2 --restart` | Throw away your changes to case 2 and start over |
+| `demo --restart` | Play the practice case again |
 | `reveal --yes` | Give up on an open case and see the answer |
 
 Run `coldcase --version` to see which version you have.
@@ -433,7 +448,7 @@ play a case in a real VS Code, install `@vscode/test-electron` and run
 `node vscode/test/run.js`. GitHub runs both for every change.
 
 The public website is in [`website/`](website/). It is plain HTML and CSS, separate
-from the dashboard.
+from the dashboard. Pushing a change to it updates GitHub Pages.
 
 <details>
 <summary>Making a release</summary>

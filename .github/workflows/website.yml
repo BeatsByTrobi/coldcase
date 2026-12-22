@@ -1,0 +1,43 @@
+name: Website
+
+# Puts website/ on GitHub Pages. Turn that on once, under Settings, Pages,
+# Source: GitHub Actions. Until then this does nothing.
+on:
+  push:
+    branches: [main]
+    paths: [website/**, .github/workflows/website.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency: website
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that Pages is on
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" >/dev/null 2>&1; then
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::GitHub Pages is off. Turn it on under Settings, Pages, Source: GitHub Actions."
+          fi
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.pages.outputs.on
+        with:
+          path: website
+      - uses: actions/deploy-pages@v5
+        if: steps.pages.outputs.on
+        id: deploy

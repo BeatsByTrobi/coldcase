@@ -88,6 +88,7 @@ jobs:
           curl -fsSL "$COLDCASE_URL/install.sh" | sh
           curl -fsSL "$COLDCASE_URL/install.sh" | sh
           "$HOME/.local/bin/coldcase" --version
+          "$HOME/.local/bin/coldcase" demo
       - name: Install the dashboard app, reach it, remove it
         if: runner.os != 'Windows'
         env:
@@ -184,7 +185,8 @@ jobs:
             if command -v pacman; then pacman -Sy; fi
             sh /dist/install.sh
             git --version
-            coldcase --version'
+            coldcase --version
+            coldcase demo'
 
   bare-windows:
     name: Installer without git or Python, Windows
@@ -225,6 +227,8 @@ jobs:
           git --version
           coldcase --version
           if ($LASTEXITCODE -ne 0) { throw 'coldcase did not run' }
+          coldcase demo
+          if ($LASTEXITCODE -ne 0) { throw 'the demo did not start' }
           Get-Content "$env:LOCALAPPDATA\Programs\coldcase\coldcase.cmd"
           Stop-Process $server
           exit 0

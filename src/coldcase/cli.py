@@ -9,7 +9,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from . import __version__, auth, dashboard, progress, projects, service, trails, ui
+from . import __version__, auth, dashboard, demo, progress, projects, service, trails, ui
 from .cases import (ACCUSE_BONUS, PAR_MINUTES, Store, accuse, candidate, candidates,
                     check_solution, plant_tests, score, verify)
 from .gitrepo import GitError, Repo, init_workspace
@@ -172,12 +172,16 @@ def cmd_open(args):
         if not fresh:
             raise UserError("No unopened cases. Run `coldcase scan` to look for more.")
         number = min(fresh)[1]
+    return open_case(repo, store, number, args.dir, args.restart)
+
+
+def open_case(repo, store, number, folder=None, restart=False):
     case = get_case(store, number)
-    root = Path(args.dir) if args.dir else Path.home() / ".coldcase" / repo.root.name
+    root = Path(folder) if folder else Path.home() / ".coldcase" / repo.root.name
     space = Path(case.get("workspace") or root.expanduser().absolute() / f"case-{number:04d}")
     if space.exists():
         ours = (space / ".git" / MARKER).exists()
-        if args.restart and ours:
+        if restart and ours:
             remove_tree(space)
         elif ours and case.get("workspace"):
             ui.tip("This case is already open. Use --restart to throw away your changes.\n")
@@ -347,7 +351,32 @@ def cmd_solve(args):
     else:
         ui.tip(f"Run {ui.command('coldcase reveal')} to see the original fix.")
         ui.tip(f"Note what caused it with {ui.command('coldcase debrief')}.")
+    if case.get("kind") == "demo":
+        ui.tip(f"Now try your own bugs: go to a project and run {ui.command('coldcase scan')}.")
     return 0
+
+
+def cmd_demo(args):
+    folder = demo.home()
+    repo = demo.project(folder)
+    store = Store(repo)
+    case = store.cases.get("1")
+    if case and args.restart:
+        space = Path(case.get("workspace") or folder / "case-0001")
+        if (space / ".git" / MARKER).exists():
+            remove_tree(space)
+        store.data["cases"] = {}
+        case = None
+    if case and case["status"] in progress.CLOSED:
+        ui.ok("You've already closed the demo case.")
+        ui.tip(f"Play it again with {ui.command('coldcase demo --restart')}, or go to one of "
+               f"your projects and run {ui.command('coldcase scan')}.")
+        return 0
+    if not case:
+        store.add(demo.make_case(repo))
+        print("A practice case, in a small made-up project. Someone has been overcharging "
+              "the regulars.\n")
+    return open_case(repo, store, 1, folder)
 
 
 def save_debrief(store, case, text):
@@ -433,7 +462,7 @@ def cmd_spots(args):
     most, room = spots[0][1], ui.width() - 4 - 12 - 12 - 15
     rows = [ui.paint(f"{'File':<{room}} {'Fixes':<16} {'Changes':<8} Last fix", "dim")]
     for path, fixes, changes, last in spots:
-        path = ui.shorten(path, room)
+        path = ui.shorten(ui.clean(path), room)
         rows.append(path + " " * (room - ui.measure(path) + 1)
                     + ui.bar(fixes, most, 10, "red") + f" {fixes:<5} {changes:<8} "
                     + ui.shorten(progress.ago(last), 12))
@@ -634,7 +663,8 @@ def cmd_home(args):
     ui.logo()
     print(ui.paint("Solve your codebase's old bugs as detective cases.", "dim")
           + ui.paint(f"  v{__version__}", "dim") + "\n")
-    for name, text in (("scan", "find playable bugs in this project"),
+    for name, text in (("demo", "try a small case, without any setup"),
+                       ("scan", "find playable bugs in this project"),
                        ("list", "show your cases, score and rank"),
                        ("open", "start a case"), ("accuse", "name the culprit for bonus points"),
                        ("hint", "get the next hint"),
@@ -646,7 +676,7 @@ def cmd_home(args):
                        ("dashboard", "search your cases in a web app")):
         print(f"  {ui.command(f'coldcase {name:<9}')} {text}")
     print()
-    ui.tip(f"New here? Go to one of your projects and run {ui.command('coldcase scan')}.")
+    ui.tip(f"New here? Run {ui.command('coldcase demo')} to try a small case first.")
     return 0
 
 
@@ -680,6 +710,8 @@ def build_parser():
             p.add_argument("--timeout", type=int, default=120, help="seconds per test run")
         return p
 
+    p = add("demo", cmd_demo, "try a small case first, without any setup", case=False)
+    p.add_argument("--restart", action="store_true", help="play it again from the start")
     p = add("scan", cmd_scan, "find playable bugs in the git history (runs old code!)",
             case=False, runs=True)
     p.add_argument("--limit", type=int, default=5, help="stop after this many new cases")

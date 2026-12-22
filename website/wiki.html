@@ -30,6 +30,7 @@
     <li><a href="#main">Overview</a></li>
     <li><a href="#start">Getting started</a><ul>
       <li><a href="#install">Install</a></li>
+      <li><a href="#demo">Practice case</a></li>
       <li><a href="#first-case">Your first case</a></li>
       <li><a href="#update">Update or uninstall</a></li></ul></li>
     <li><a href="#play">Playing a case</a><ul>
@@ -100,6 +101,11 @@
 <p>This adds a <code>coldcase</code> command that works in any folder. If git or Python is missing, the installer adds it too, and may ask for permission or your password. It uses <code>winget</code> on Windows, your distribution's package manager on Linux, and Homebrew on macOS if you have it. Without Homebrew, Apple's developer tools installer opens. Run the line again when that's done.</p>
 <p>If your terminal can't find <code>coldcase</code> afterwards, open a new one.</p>
 <p class="note">Don't use <code>pip install coldcase</code>. That name on PyPI belongs to another project.</p>
+
+<h3 id="demo">Practice case</h3>
+<p>To see how it works before you use your own project, play the demo:</p>
+<pre tabindex="0">coldcase demo</pre>
+<p>It makes a small Python project for a cafe that overcharges its regulars, with one easy case in it. It needs no other project and no test tools. Its folder is <code>~/.coldcase/coldcase-demo</code>, and its points stay separate from your own projects. To run its tests yourself, use <code>python -m unittest</code> in the case folder. To play it again, add <code>--restart</code>.</p>
 
 <h3 id="first-case">Your first case</h3>
 <ol>
@@ -333,6 +339,8 @@ COLDCASE_PASSWORD='choose a long password' PROJECTS=~/code docker compose up -d<
 <h2>Commands</h2>
 <p>Add <code>--help</code> to any command to see its options.</p>
 <table class="wide">
+<tr><th scope="row"><code>coldcase demo</code></th><td>Play a small practice case</td></tr>
+<tr class="opt"><th scope="row"><code>--restart</code></th><td>Play it again from the start</td></tr>
 <tr><th scope="row"><code>coldcase scan</code></th><td>Find cases in this project</td></tr>
 <tr class="opt"><th scope="row"><code>--limit 10</code></th><td>Stop after this many new cases, 5 by default</td></tr>
 <tr class="opt"><th scope="row"><code>--max-checks 200</code></th><td>Try more commits, 50 by default</td></tr>

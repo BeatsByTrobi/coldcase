@@ -86,6 +86,41 @@ class Pytest:
             return parse_report(report)
 
 
+class Demo:
+    """Runs the demo's unittest tests, which need nothing but Python itself."""
+    kind = "demo"
+    SCRIPT = """
+import importlib, json, os, sys, unittest
+sys.path.insert(0, os.getcwd())
+results = {}
+class Result(unittest.TestResult):
+    def startTest(self, test):
+        super().startTest(test)
+        self.failed = len(self.failures) + len(self.errors)
+    def stopTest(self, test):
+        failed = len(self.failures) + len(self.errors) > self.failed
+        module, _, name = test.id().split(".")
+        results[module + "::" + name] = "fail" if failed else "pass"
+for name in sys.argv[2:]:
+    module = importlib.import_module(name[:-3])
+    unittest.defaultTestLoader.loadTestsFromModule(module).run(Result())
+with open(sys.argv[1], "w") as file:
+    json.dump(results, file)
+"""
+
+    def check(self):
+        pass
+
+    def run(self, tree, test_files, timeout):
+        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp) / "report.json"
+            cmd = [sys.executable, "-c", self.SCRIPT, str(report), *test_files]
+            if execute(cmd, tree, env, timeout) or not report.exists():
+                raise RunError("tests could not be collected")
+            return json.loads(report.read_text(encoding="utf-8"))
+
+
 class Node:
     kind = "js"
     SCRIPTS = {"vitest": "vitest/vitest.mjs", "jest": "jest/bin/jest.js"}
@@ -142,6 +177,8 @@ def link_modules(root, tree):
 
 def find_runner(kind, root, python=None, saved=None):
     """The runner for one kind of case, checked and ready to use."""
+    if kind == "demo":
+        return Demo()
     runner = Node(root) if kind == "js" else Pytest(find_python(root, python or saved))
     runner.check()
     return runner

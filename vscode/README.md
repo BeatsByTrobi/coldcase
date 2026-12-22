@@ -3,6 +3,8 @@
 Coldcase turns your project's past bug fixes into detective cases: it puts the old bug
 back, and you find the culprit. This extension lets you play without leaving the editor.
 
+![A case open in VS Code](https://raw.githubusercontent.com/BeatsByTrobi/coldcase/main/.github/screenshots/vscode.png)
+
 - See your cases in the side bar, and open one in its own window
 - Accuse a suspect, get a hint or check your fix with a click
 - See the case you're on in the status bar

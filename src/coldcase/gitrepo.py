@@ -47,7 +47,8 @@ class Repo:
         """Yield (sha, unix time, message, changed paths), newest first, without merges."""
         out = self.git("log", "--no-merges", f"--max-count={limit}", "--no-renames",
                        "--name-only", "-z", "--format=%x01%H%x00%ct%x00%B%x00")
-        for record in out.split("\x01")[1:]:
+        # A message can hold any character, so only split where a record really starts.
+        for record in re.split(r"\x01(?=[0-9a-f]{40,64}\x00\d+\x00)", out)[1:]:
             parts = record.split("\x00")
             if len(parts) > 3:
                 yield (parts[0], int(parts[1]), parts[2],
