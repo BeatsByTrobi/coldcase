@@ -32,10 +32,13 @@ async function main() {
   sh(`${cli} scan`);
   sh(`${cli} open 1`);
   const list = JSON.parse(sh(`${cli} list --json`));
-  // The extension takes one command, not a command with arguments.
+  // Only Coldcase gets the pretend home folder. Without its real one, VS Code
+  // can stop to ask about the keychain on macOS.
   const windows = process.platform === 'win32';
   const bin = path.join(home, windows ? 'cc.cmd' : 'cc');
-  fs.writeFileSync(bin, windows ? `@${cli} %*\r\n` : `#!/bin/sh\nexec ${cli} "$@"\n`, { mode: 0o755 });
+  fs.writeFileSync(bin, windows
+    ? `@set "USERPROFILE=${home}"\r\n@${cli} %*\r\n`
+    : `#!/bin/sh\nHOME='${home}' exec ${cli} "$@"\n`, { mode: 0o755 });
   const data = path.join(home, 'data');
   fs.mkdirSync(path.join(data, 'User'), { recursive: true });
   fs.writeFileSync(path.join(data, 'User', 'settings.json'), JSON.stringify({ 'coldcase.path': bin }));
@@ -44,13 +47,17 @@ async function main() {
     await runTests({
       extensionDevelopmentPath: path.resolve(__dirname, '..'),
       extensionTestsPath: path.join(__dirname, 'suite.js'),
-      extensionTestsEnv: { ...env, WHERE: where, FIXED: fixed },
+      extensionTestsEnv: { WHERE: where, FIXED: fixed },
       launchArgs: [folder, '--user-data-dir', data, '--disable-extensions', '--disable-workspace-trust',
-        '--disable-gpu', ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
+        '--disable-gpu', '--use-inmemory-secretstorage', ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
       ...(process.env.VSCODE_BIN ? { vscodeExecutablePath: process.env.VSCODE_BIN } : {}),
     });
   }
   console.log('VS Code extension: all good');
 }
 
+setTimeout(() => {
+  console.error('VS Code took too long');
+  process.exit(1);
+}, 4 * 60 * 1000).unref();
 main().catch((error) => { console.error(error); process.exit(1); });

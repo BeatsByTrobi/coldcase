@@ -4,11 +4,16 @@ const fs = require('fs');
 const path = require('path');
 const vscode = require('vscode');
 
+const log = (text) => console.log(`[test] ${process.env.WHERE}: ${text}`);
+
 exports.run = async () => {
+  log('started');
   const extension = vscode.extensions.getExtension('beatsbytrobi.coldcase');
   const { tree, state } = await extension.activate();
   const act = (name) => vscode.commands.executeCommand(`coldcase.${name}`);
+  log('activated');
   await act('refresh');
+  log('listed the cases');
   const known = await vscode.commands.getCommands(true);
   for (const { command } of extension.packageJSON.contributes.commands) assert(known.includes(command), command);
 
@@ -22,8 +27,10 @@ exports.run = async () => {
   }
   assert.strictEqual(state().current, 1);
   await act('solve'); // still broken
+  log('checked a wrong fix');
   assert.strictEqual(state().cases[0].status, 'open');
   await act('hint');
+  log('got a hint');
   assert.strictEqual(state().cases[0].hints, 1);
   const file = path.join(vscode.workspace.workspaceFolders[0].uri.fsPath, 'shop.py');
   fs.writeFileSync(file, process.env.FIXED);
