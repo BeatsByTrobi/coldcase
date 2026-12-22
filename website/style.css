@@ -78,7 +78,7 @@ margin-top:128px!important;padding-top:32px;padding-bottom:48px;color:var(--dim)
 h1{font-size:44px;line-height:48px}}
 @media(max-width:600px){.wrap{padding-left:16px;padding-right:16px}
 section{padding-top:80px}
-.top nav a:not(.button){display:none}
+.top nav a:not(.button,[href="wiki.html"]){display:none}
 .hero{padding-top:32px}
 h1{font-size:40px;line-height:44px}
 h2{font-size:28px;line-height:36px}

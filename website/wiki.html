@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coldcase wiki</title>
+<meta name="description" content="Everything about Coldcase: installing it, playing a case, scoring, trails for teams, the VS Code extension, the dashboard and every command.">
+<meta property="og:title" content="Coldcase wiki">
+<meta property="og:description" content="How to install, play and share cases made from your own bugs">
+<meta name="theme-color" content="#141415">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="wiki.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="wrap top">
+  <a class="brand" href="./"><img src="icon.svg" width="28" height="28" alt="">Coldcase</a>
+  <nav aria-label="Main">
+    <a href="./#how">How it works</a>
+    <a href="wiki.html" aria-current="page">Wiki</a>
+    <a href="https://github.com/BeatsByTrobi/coldcase">GitHub</a>
+    <a class="button small" href="#install">Install</a>
+  </nav>
+</header>
+
+<div class="wrap wiki">
+<nav class="toc" aria-label="Contents">
+  <ul>
+    <li><a href="#main">Overview</a></li>
+    <li><a href="#start">Getting started</a><ul>
+      <li><a href="#install">Install</a></li>
+      <li><a href="#first-case">Your first case</a></li>
+      <li><a href="#update">Update or uninstall</a></li></ul></li>
+    <li><a href="#play">Playing a case</a><ul>
+      <li><a href="#case-file">The case file</a></li>
+      <li><a href="#accuse">Accusing a suspect</a></li>
+      <li><a href="#hints">Hints</a></li>
+      <li><a href="#solve">Checking your fix</a></li>
+      <li><a href="#give-up">Starting over or giving up</a></li></ul></li>
+    <li><a href="#scoring">Scoring</a><ul>
+      <li><a href="#ranks">Ranks</a></li>
+      <li><a href="#badges">Badges</a></li>
+      <li><a href="#share">Share cards</a></li></ul></li>
+    <li><a href="#cases">How cases are made</a><ul>
+      <li><a href="#find">Finding a bug</a></li>
+      <li><a href="#difficulty">Difficulty</a></li>
+      <li><a href="#secrets">Keeping the secret</a></li>
+      <li><a href="#files">Where things are kept</a></li></ul></li>
+    <li><a href="#teams">For teams</a><ul>
+      <li><a href="#trails">Trails</a></li>
+      <li><a href="#lessons">Debriefs and lessons</a></li>
+      <li><a href="#spots">Cold spots</a></li></ul></li>
+    <li><a href="#vscode">VS Code</a></li>
+    <li><a href="#dashboard">Dashboard</a><ul>
+      <li><a href="#dashboard-install">Install it</a></li>
+      <li><a href="#accounts">Accounts</a></li>
+      <li><a href="#github">Link GitHub</a></li>
+      <li><a href="#docker">Docker</a></li>
+      <li><a href="#network">Reach it from elsewhere</a></li>
+      <li><a href="#security">Security</a></li></ul></li>
+    <li><a href="#commands">Commands</a></li>
+    <li><a href="#projects">Supported projects</a></li>
+    <li><a href="#trouble">Troubleshooting</a></li>
+    <li><a href="#questions">Questions</a></li>
+    <li><a href="#contribute">Contributing</a></li>
+  </ul>
+</nav>
+
+<main id="main">
+<header class="lead">
+  <div>
+    <h1>Coldcase wiki</h1>
+    <p>Coldcase is a detective game made from your own bugs. It finds an old bug fix in your project's git history, puts the bug back and gives you a case file. You find the culprit and fix it in your own editor.</p>
+    <p>People play it to get better at debugging, to learn a codebase they just joined, or to remember what went wrong last time.</p>
+  </div>
+  <aside class="file" aria-label="Coldcase at a glance">
+    <div class="tab">Coldcase</div>
+    <div class="folder"><div class="sheet"><dl>
+      <dt>Type</dt><dd>Command-line game</dd>
+      <dt>Plays with</dt><dd>pytest, Jest, Vitest</dd>
+      <dt>Runs on</dt><dd>Windows, macOS, Linux</dd>
+      <dt>Needs</dt><dd>git, Python 3.9+</dd>
+      <dt>Licence</dt><dd>MIT</dd>
+      <dt>Source</dt><dd><a href="https://github.com/BeatsByTrobi/coldcase">GitHub</a></dd>
+    </dl></div></div>
+  </aside>
+</header>
+
+<p class="note"><strong>Only scan projects you trust.</strong> Scanning and solving run the project's own code and tests on your computer, without a sandbox.</p>
+
+<section id="start">
+<h2>Getting started</h2>
+
+<h3 id="install">Install</h3>
+<p>On Linux and macOS:</p>
+<pre tabindex="0">curl -fsSL https://raw.githubusercontent.com/BeatsByTrobi/coldcase/main/install.sh | sh</pre>
+<p>On Windows, in PowerShell:</p>
+<pre tabindex="0">irm https://raw.githubusercontent.com/BeatsByTrobi/coldcase/main/install.ps1 | iex</pre>
+<p>This adds a <code>coldcase</code> command that works in any folder. If git or Python is missing, the installer adds it too, and may ask for permission or your password. It uses <code>winget</code> on Windows, your distribution's package manager on Linux, and Homebrew on macOS if you have it. Without Homebrew, Apple's developer tools installer opens. Run the line again when that's done.</p>
+<p>If your terminal can't find <code>coldcase</code> afterwards, open a new one.</p>
+<p class="note">Don't use <code>pip install coldcase</code>. That name on PyPI belongs to another project.</p>
+
+<h3 id="first-case">Your first case</h3>
+<ol>
+  <li>Go to a project that has tests and a git history, with its dependencies installed. For Python, activate the virtual environment. For JavaScript and TypeScript, run <code>npm install</code> or whatever the project uses.</li>
+  <li>Look for cases. This tries up to 50 old commits and stops at five cases.
+    <pre tabindex="0">coldcase scan</pre></li>
+  <li>Open the easiest one. Coldcase prints the case file and the folder it made for you.
+    <pre tabindex="0">coldcase open</pre></li>
+  <li>Open that folder in your editor and fix the bug.</li>
+  <li>Hand in your fix, from inside that folder.
+    <pre tabindex="0">coldcase solve</pre></li>
+</ol>
+
+<h3 id="update">Update or uninstall</h3>
+<p>To update, run the install line again. Your cases and scores stay.</p>
+<p>To uninstall on Linux and macOS:</p>
+<pre tabindex="0">rm ~/.local/bin/coldcase</pre>
+<p>If you installed it as root, it's in <code>/usr/local/bin</code> instead. On Windows:</p>
+<pre tabindex="0">Remove-Item -Recurse "$env:LOCALAPPDATA\Programs\coldcase"</pre>
+<p>If you installed the dashboard, run <code>coldcase dashboard --uninstall</code> first. Case folders stay in <code>~/.coldcase</code> until you delete them.</p>
+</section>
+
+<section id="play">
+<h2>Playing a case</h2>
+
+<h3 id="case-file">The case file</h3>
+<figure><img src="terminal.webp" width="1660" height="1030" alt="A case file in the terminal, with a report, failing tests, suspects and difficulty" loading="lazy"></figure>
+<table>
+<tr><th scope="row">Reported</th><td>What the original fix said, with names that would give it away blacked out</td></tr>
+<tr><th scope="row">Evidence</th><td>The tests that fail because of the bug</td></tr>
+<tr><th scope="row">Suspects</th><td>Up to three innocent files, plus the guilty one or ones</td></tr>
+<tr><th scope="row">Difficulty</th><td>Easy, medium or hard, with the time you're meant to beat</td></tr>
+<tr><th scope="row">The scene</th><td>The folder with the broken code, where you work</td></tr>
+</table>
+<p>The case folder is a separate copy, so nothing you do there touches your project. The failing tests are already in it, so you can run them as often as you like.</p>
+<p>Inside that folder, commands know which case you mean. Anywhere else in the project, add its number, such as <code>coldcase hint 3</code>.</p>
+
+<h3 id="accuse">Accusing a suspect</h3>
+<p>If you know which file has the bug, say so before you fix it:</p>
+<pre tabindex="0">coldcase accuse src/shop/cart.py</pre>
+<p>The file name or its number in the list works too. If you're right, solving the case is worth 20 extra points. If you're wrong, it costs nothing. You get one try per case, and none after your first hint.</p>
+
+<h3 id="hints">Hints</h3>
+<p>Each case has three. Every one you take costs 20 points.</p>
+<ol>
+  <li>The file with the bug</li>
+  <li>The function to look at</li>
+  <li>The original commit message</li>
+</ol>
+
+<h3 id="solve">Checking your fix</h3>
+<p><code>coldcase solve</code> runs the tests on a copy of your work. The case is closed when every failing test passes and no test that worked before is broken. It uses the original tests, so editing them doesn't help.</p>
+<p>Your fix doesn't have to match the original one. Wrong answers are free, so try as often as you need. After you solve it, you can compare your fix with the original and write a <a href="#lessons">debrief</a>.</p>
+
+<h3 id="give-up">Starting over or giving up</h3>
+<p>To throw away your changes and get the broken code back:</p>
+<pre tabindex="0">coldcase open 3 --restart</pre>
+<p>The clock keeps running, and hints you took still count. To give up and see the answer, for no points:</p>
+<pre tabindex="0">coldcase reveal --yes</pre>
+</section>
+
+<section id="scoring">
+<h2>Scoring</h2>
+<p>Every case starts at 100 points.</p>
+<table>
+<tr><th scope="row">Accusing the right suspect</th><td>20 points extra</td></tr>
+<tr><th scope="row">Each hint</th><td>20 points off</td></tr>
+<tr><th scope="row">Each minute over par</th><td>1 point off, 30 at most</td></tr>
+<tr><th scope="row">A wrong fix or accusation</th><td>Free</td></tr>
+<tr><th scope="row">Giving up</th><td>No points</td></tr>
+</table>
+<p>So the best score is 120, and a solved case is always worth at least 10. Par is 10 minutes for easy cases, 25 for medium and 45 for hard. The clock starts when you first open a case and runs until you solve it, breaks included.</p>
+
+<h3 id="ranks">Ranks</h3>
+<p>Your points in a project add up to a rank.</p>
+<table>
+<tr><th scope="row">Rookie</th><td>0 points</td></tr>
+<tr><th scope="row">Detective</th><td>100 points</td></tr>
+<tr><th scope="row">Inspector</th><td>300 points</td></tr>
+<tr><th scope="row">Chief Inspector</th><td>800 points</td></tr>
+<tr><th scope="row">Legend</th><td>2000 points</td></tr>
+</table>
+
+<h3 id="badges">Badges</h3>
+<p>See yours with <code>coldcase badges</code>.</p>
+<table>
+<tr><th scope="row">First case</th><td>Solve a case</td></tr>
+<tr><th scope="row">First theory</th><td>Solve a case on the first attempt</td></tr>
+<tr><th scope="row">No help needed</th><td>Solve a hard case without hints</td></tr>
+<tr><th scope="row">Beat the clock</th><td>Solve 3 cases within par</td></tr>
+<tr><th scope="row">Sharp eye</th><td>Accuse the right suspect 3 times</td></tr>
+<tr><th scope="row">Archivist</th><td>Write 5 debriefs</td></tr>
+<tr><th scope="row">Ten down</th><td>Solve 10 cases</td></tr>
+</table>
+
+<h3 id="share">Share cards</h3>
+<figure><img src="wiki-card.webp" width="1200" height="630" alt="A share card for a solved case, drawn as a closed folder with the title, difficulty, time, hints and score" loading="lazy"></figure>
+<p><code>coldcase share 2</code> saves a solved case as an SVG image. It shows the title and your result, but no code, file names or project name. Titles come from test names, so read the title before you share a card from private work.</p>
+</section>
+
+<section id="cases">
+<h2>How cases are made</h2>
+
+<h3 id="find">Finding a bug</h3>
+<p>Coldcase reads the git history from newest to oldest. A commit is worth a look when all of this is true:</p>
+<ul>
+  <li>Its message has a word like fix, bug, crash, wrong, incorrect or regression</li>
+  <li>It changes a test and between one and four code files</li>
+  <li>It doesn't add a new code file, because nobody could guess that name</li>
+</ul>
+<p>Then it has to prove itself. Coldcase runs the fix's tests on the code from before and after. It becomes a case only if a test fails before the fix and passes after it, and the fix is at most 120 changed lines. That's why every case can be solved.</p>
+
+<h3 id="difficulty">Difficulty</h3>
+<p>This is a rough guess based on the size of the original fix.</p>
+<table>
+<tr><th scope="row">Easy</th><td>Up to 6 changed lines</td></tr>
+<tr><th scope="row">Medium</th><td>7 to 25 changed lines</td></tr>
+<tr><th scope="row">Hard</th><td>More than 25 changed lines, or more than two files</td></tr>
+</table>
+
+<h3 id="secrets">Keeping the secret</h3>
+<p>The case folder is a new git repository without the project's history, so you can't look up the fix there. Names of the guilty files and functions are blacked out of the report. Test names stay as they are, and those can be a clue.</p>
+
+<h3 id="files">Where things are kept</h3>
+<table>
+<tr><th scope="row"><code>.git/coldcase/</code></th><td>Your cases and scores, inside the project. Git never commits this.</td></tr>
+<tr><th scope="row"><code>~/.coldcase/PROJECT/</code></th><td>The case folders you work in. Choose another place with <code>open --dir</code>.</td></tr>
+<tr><th scope="row"><code>.coldcase/trails/</code></th><td>Trails, in the project. These are the only files Coldcase adds to it, and only when you create one.</td></tr>
+<tr><th scope="row"><code>~/.coldcase/</code></th><td>Dashboard accounts, the GitHub link and the list of projects.</td></tr>
+</table>
+<p>There's no tracking and no AI. The game itself doesn't use the internet. The dashboard contacts GitHub only if you link it.</p>
+</section>
+
+<section id="teams">
+<h2>For teams</h2>
+
+<h3 id="trails">Trails</h3>
+<p>A trail is a list of cases, in order, that teaches someone a codebase. It suits a new teammate's first week.</p>
+<p>To make one, scan the project, play a few cases and pick the ones that explain it best:</p>
+<pre tabindex="0">coldcase trail create "Welcome" 3 1 5 --about "How orders move through the shop"</pre>
+<p>This saves <code>.coldcase/trails/welcome.json</code> in the project. You can add a note to each case, shown when someone opens it:</p>
+<pre class="out" tabindex="0">{
+  "name": "Welcome",
+  "about": "How orders move through the shop",
+  "cases": [
+    { "sha": "the full commit id", "note": "Prices are always in cents" }
+  ]
+}</pre>
+<p>Commit that file. Your teammate clones the project with its full history, installs its dependencies and runs this, once for each case:</p>
+<pre tabindex="0">coldcase trail start welcome</pre>
+<p>They don't need to scan first. <code>coldcase trail</code> lists the trails and how far you are. A trail holds up to 50 cases.</p>
+
+<h3 id="lessons">Debriefs and lessons</h3>
+<p>When you solve a case, Coldcase asks what caused the bug. One line is enough, and you can skip it. To write one later, or change it:</p>
+<pre tabindex="0">coldcase debrief 3 -m "The price was in cents, the discount in euros"</pre>
+<p>Together, your debriefs become a list of lessons. <code>coldcase lessons</code> shows them all, and <code>coldcase lessons cents</code> only those with that word.</p>
+
+<h3 id="spots">Cold spots</h3>
+<figure><img src="wiki-spots.webp" width="1280" height="800" alt="The cold spots page, with files ranked by how many bug fixes touched them" loading="lazy"><figcaption>Cold spots in the open source project <a href="https://github.com/pallets/click">Click</a></figcaption></figure>
+<p><code>coldcase spots</code> ranks files by how many bug fixes touched them. It reads the last 5000 commits, and you don't need any cases for it. Fixes behind your unsolved cases are left out, so it never gives away a culprit.</p>
+<p>It goes by commit messages. A file near the top deserves a closer look, but a busy file isn't always a bad one.</p>
+</section>
+
+<section id="vscode">
+<h2>VS Code</h2>
+<figure><img src="wiki-vscode.webp" width="1600" height="825" alt="A case open in VS Code, with its suspects in the side bar" loading="lazy"></figure>
+<p>The extension lets you play from the side bar. It uses the <code>coldcase</code> command, so install that first, version 0.6.0 or newer.</p>
+<ol>
+  <li>Download <code>coldcase-vscode.vsix</code> from the <a href="https://github.com/BeatsByTrobi/coldcase/releases/latest">latest release</a>.</li>
+  <li>In VS Code, open the Extensions view and choose <b>Install from VSIX</b> in its menu.</li>
+  <li>Open a git project, click the Coldcase folder in the side bar and choose <b>Find cases</b>.</li>
+</ol>
+<p>Opening a case starts a new window. In there, buttons above the list check your fix, give a hint or accuse a suspect, and the status bar shows the case you're on. You can also find every action in the Command Palette by typing Coldcase.</p>
+<p>If VS Code can't find the command, set <code>coldcase.path</code> in your user settings to its full path. The extension stays off in folders you haven't marked as trusted.</p>
+</section>
+
+<section id="dashboard">
+<h2>Dashboard</h2>
+<figure><img src="wiki-case.webp" width="1600" height="1000" alt="A case in the dashboard, drawn as a manila folder with the culprit blacked out" loading="lazy"></figure>
+<p>The dashboard is a web app you host yourself, for browsing and searching the cases in all your projects. It shows cases and closed cases' fixes, plus trails, lessons, cold spots and badges. You still play in your terminal or editor.</p>
+
+<h3 id="dashboard-install">Install it</h3>
+<pre tabindex="0">coldcase dashboard --install</pre>
+<p>Choose a password, then open <a href="http://127.0.0.1:8420">127.0.0.1:8420</a> and log in as <code>admin</code>. It runs in the background and starts when you log in to your computer. To give it its own window, choose <b>Install</b> from the menu in Chrome or Edge.</p>
+<p>It shows every project you scan. To add one you scanned before:</p>
+<pre tabindex="0">coldcase dashboard --project path/to/project</pre>
+<p>Without <code>--install</code>, it runs in your terminal until you press Ctrl+C. On Linux, <code>--install</code> needs systemd. On a server where nobody stays logged in, also run <code>loginctl enable-linger</code>.</p>
+
+<h3 id="accounts">Accounts</h3>
+<p>Admins add and remove people under <b>Admin</b>.</p>
+<table>
+<tr><th scope="row">Admins</th><td>See every project, and manage accounts and GitHub</td></tr>
+<tr><th scope="row">Members</th><td>See only the projects an admin ticks for them, and can change their own password</td></tr>
+</table>
+<p>Accounts are for looking, not for separate scores. Everyone who can see a project sees the same cases, score and badges. If you forget the admin password, set a new one in your terminal:</p>
+<pre tabindex="0">coldcase dashboard --set-password</pre>
+
+<h3 id="github">Link GitHub</h3>
+<ol>
+  <li>Make a <a href="https://github.com/settings/personal-access-tokens/new">fine-grained token</a> with read-only access to <b>Contents</b>.</li>
+  <li>Paste it under <b>Admin</b>, then <b>GitHub</b>.</li>
+  <li>Browse your repositories and add the ones you want.</li>
+</ol>
+<p>Added repositories are saved in <code>~/.coldcase/github/</code>. The dashboard never runs their code, so finding cases takes one step in a terminal. The page shows the commands for it. The token stays on the dashboard's computer and is sent only to GitHub.</p>
+
+<h3 id="docker">Docker</h3>
+<pre tabindex="0">git clone https://github.com/BeatsByTrobi/coldcase
+cd coldcase
+COLDCASE_PASSWORD='choose a long password' PROJECTS=~/code docker compose up -d</pre>
+<p><code>PROJECTS</code> is the folder that holds your scanned projects, and the container can only read it. The dashboard is then at <code>localhost:8420</code>, on this computer only. Scan on your own machine, because the image has no tools for that.</p>
+
+<h3 id="network">Reach it from elsewhere</h3>
+<p>The dashboard listens on your own computer only. To open it to others you need HTTPS. Give it a certificate:</p>
+<pre tabindex="0">coldcase dashboard --host 0.0.0.0 --allow-host myserver.lan --cert cert.pem --key key.pem</pre>
+<p>Or leave it on 127.0.0.1 behind a reverse proxy, such as Caddy, that handles HTTPS:</p>
+<pre tabindex="0">coldcase dashboard --behind-proxy --allow-host cases.example.com</pre>
+<p>A VPN is safer still than opening it to the internet.</p>
+
+<h3 id="security">Security</h3>
+<ul>
+  <li>Passwords need at least 10 characters, and only salted hashes are saved</li>
+  <li>Five wrong guesses lock that address out for 15 minutes</li>
+  <li>You're logged out after 12 hours, or at once if your password changes</li>
+  <li>Answers to unsolved cases are never sent to the browser</li>
+  <li>Nothing in the browser can run a project's code or change a case</li>
+  <li>Pages use no JavaScript and load nothing from other sites</li>
+</ul>
+</section>
+
+<section id="commands">
+<h2>Commands</h2>
+<p>Add <code>--help</code> to any command to see its options.</p>
+<table class="wide">
+<tr><th scope="row"><code>coldcase scan</code></th><td>Find cases in this project</td></tr>
+<tr class="opt"><th scope="row"><code>--limit 10</code></th><td>Stop after this many new cases, 5 by default</td></tr>
+<tr class="opt"><th scope="row"><code>--max-checks 200</code></th><td>Try more commits, 50 by default</td></tr>
+<tr class="opt"><th scope="row"><code>--timeout 300</code></th><td>Seconds for each test run, 120 by default</td></tr>
+<tr class="opt"><th scope="row"><code>--python PATH</code></th><td>Use this Python to run the tests</td></tr>
+<tr class="opt"><th scope="row"><code>-v</code></th><td>Say why commits were skipped</td></tr>
+<tr><th scope="row"><code>coldcase list</code></th><td>Show your cases, score and rank</td></tr>
+<tr class="opt"><th scope="row"><code>--json</code></th><td>Print them for other tools, without the answers</td></tr>
+<tr><th scope="row"><code>coldcase open [number]</code></th><td>Start a case, or the easiest new one</td></tr>
+<tr class="opt"><th scope="row"><code>--dir FOLDER</code></th><td>Put the case folder somewhere else</td></tr>
+<tr class="opt"><th scope="row"><code>--restart</code></th><td>Throw away your changes and start over</td></tr>
+<tr><th scope="row"><code>coldcase accuse [file]</code></th><td>Name the culprit, or list the suspects</td></tr>
+<tr class="opt"><th scope="row"><code>--case 3</code></th><td>The case you mean, if you're outside its folder</td></tr>
+<tr><th scope="row"><code>coldcase hint [number]</code></th><td>Get the next hint</td></tr>
+<tr><th scope="row"><code>coldcase solve [number]</code></th><td>Check your fix. Also takes <code>--timeout</code> and <code>--python</code></td></tr>
+<tr><th scope="row"><code>coldcase reveal [number]</code></th><td>Show the original fix of a closed case</td></tr>
+<tr class="opt"><th scope="row"><code>--yes</code></th><td>Give up on an open case to see it</td></tr>
+<tr><th scope="row"><code>coldcase debrief [number]</code></th><td>Read or write what caused a bug</td></tr>
+<tr class="opt"><th scope="row"><code>-m TEXT</code></th><td>Save this text without asking</td></tr>
+<tr><th scope="row"><code>coldcase lessons [word]</code></th><td>Read or search your debriefs</td></tr>
+<tr><th scope="row"><code>coldcase spots</code></th><td>Show which files keep causing bugs</td></tr>
+<tr class="opt"><th scope="row"><code>--limit 30</code></th><td>Show more files, 15 by default</td></tr>
+<tr><th scope="row"><code>coldcase trail</code></th><td>List this project's trails</td></tr>
+<tr class="opt"><th scope="row"><code>create NAME 3 1 5</code></th><td>Make one from these cases. <code>--about</code> adds an introduction</td></tr>
+<tr class="opt"><th scope="row"><code>start NAME</code></th><td>Open the next case on a trail</td></tr>
+<tr><th scope="row"><code>coldcase badges</code></th><td>Show your badges</td></tr>
+<tr><th scope="row"><code>coldcase share [number]</code></th><td>Save an image of a solved case</td></tr>
+<tr class="opt"><th scope="row"><code>-o FILE</code></th><td>Where to save it</td></tr>
+<tr><th scope="row"><code>coldcase dashboard</code></th><td>Run the web app</td></tr>
+<tr class="opt"><th scope="row"><code>--install</code></th><td>Run it in the background</td></tr>
+<tr class="opt"><th scope="row"><code>--uninstall</code></th><td>Remove the background app</td></tr>
+<tr class="opt"><th scope="row"><code>--status</code></th><td>Say whether it's installed</td></tr>
+<tr class="opt"><th scope="row"><code>--set-password [NAME]</code></th><td>Change a password, by default that of <code>admin</code></td></tr>
+<tr class="opt"><th scope="row"><code>--project FOLDER</code></th><td>Also show this project</td></tr>
+<tr class="opt"><th scope="row"><code>--projects-in FOLDER</code></th><td>Show every scanned project in a folder</td></tr>
+<tr class="opt"><th scope="row"><code>--port 9000</code></th><td>Use another port, 8420 by default</td></tr>
+<tr><th scope="row"><code>coldcase --version</code></th><td>Show which version you have</td></tr>
+</table>
+</section>
+
+<section id="projects">
+<h2>Supported projects</h2>
+<table>
+<tr><th scope="row">Python</th><td>Tested with pytest</td></tr>
+<tr><th scope="row">JavaScript and TypeScript</th><td>Tested with Jest or Vitest, installed in the project's <code>node_modules</code></td></tr>
+</table>
+<p>Some projects give few cases, or none:</p>
+<ul>
+  <li>The fix and its test have to be in the same commit</li>
+  <li>Projects with compiled extensions or generated code may not work</li>
+  <li>JavaScript monorepos only work if the main <code>node_modules</code> has everything the tests need</li>
+  <li>Old commits may need older versions of the dependencies than you have</li>
+</ul>
+</section>
+
+<section id="trouble">
+<h2>Troubleshooting</h2>
+
+<h3>The scan finds no cases</h3>
+<p>Run <code>coldcase scan -v</code> to see why each commit was skipped. If they fail because of old dependencies, there's little to do. Otherwise, look further back with <code>coldcase scan --max-checks 300</code>. If you cloned with <code>--depth</code>, run <code>git fetch --unshallow</code> first, because there's hardly any history to search.</p>
+
+<h3>pytest is not installed for ...</h3>
+<p>Coldcase picked the wrong Python. Activate the project's virtual environment, or pass its Python with <code>--python</code>. It tries an active environment first, then a <code>.venv</code> or <code>venv</code> folder in the project.</p>
+
+<h3>Jest or Vitest is not installed</h3>
+<p>Install the project's dependencies, so there's a <code>node_modules</code> folder next to <code>package.json</code>.</p>
+
+<h3>Scanning is slow</h3>
+<p>Each commit runs whole test files, up to twice. Try <code>coldcase scan --limit 1</code>.</p>
+
+<h3>Tests timed out</h3>
+<p>Give them longer, for example with <code>--timeout 300</code>. It works for <code>scan</code>, <code>solve</code> and <code>trail start</code>.</p>
+
+<h3>Which case?</h3>
+<p>You have several open cases, or none. Add a number, or go to the case's folder first.</p>
+
+<h3>A project is missing from the dashboard</h3>
+<p>Members only see what an admin ticked for them. If an admin can't see it either, scan the project again or add it with <code>coldcase dashboard --project FOLDER</code>.</p>
+
+<h3>The dashboard says there were too many attempts</h3>
+<p>Wait 15 minutes. If you forgot the password, set a new one with <code>coldcase dashboard --set-password</code>.</p>
+
+<h3>Colours look wrong</h3>
+<p>Set the <code>NO_COLOR</code> environment variable to any value to turn them off.</p>
+</section>
+
+<section id="questions">
+<h2>Questions</h2>
+
+<h3>Can it break my project?</h3>
+<p>Coldcase doesn't edit your code. It works on copies. But the tests it runs are your project's own, so if they write to a real database or delete files, they'll do that here too.</p>
+
+<h3>Does my code leave my computer?</h3>
+<p>No. Everything runs locally, and there's no account to make.</p>
+
+<h3>What if I fix the bug in another way?</h3>
+<p>That counts. Only the tests decide.</p>
+
+<h3>Can teammates see my score?</h3>
+<p>Only if you share your project through the dashboard. Cases and scores live in your own copy of the project and aren't pushed with git.</p>
+
+<h3>Can I play with someone else's project?</h3>
+<p>Yes, any git project with supported tests. Clone it, install its dependencies and scan. That runs its code, so choose one you trust.</p>
+
+<h3>Does it cost anything?</h3>
+<p>No. Coldcase is free and open source, under the MIT License.</p>
+</section>
+
+<section id="contribute">
+<h2>Contributing</h2>
+<p>Found a bug or have an idea? <a href="https://github.com/BeatsByTrobi/coldcase/issues">Open an issue</a>. Pull requests are welcome too. Coldcase is plain Python and needs no other packages to run. The <a href="https://github.com/BeatsByTrobi/coldcase#contributing">README</a> explains how to set it up and run its tests.</p>
+</section>
+</main>
+</div>
+
+<footer class="wrap">
+  <p>Coldcase is free and open source, under the MIT License</p>
+  <nav aria-label="Footer">
+    <a href="./">Home</a>
+    <a href="https://github.com/BeatsByTrobi/coldcase/releases">Releases</a>
+    <a href="https://github.com/BeatsByTrobi/coldcase/issues">Report a problem</a>
+  </nav>
+</footer>
+</body>
+</html>
