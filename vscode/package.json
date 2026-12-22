@@ -2,7 +2,7 @@
   "name": "coldcase",
   "displayName": "Coldcase",
   "description": "Solve your codebase's old bugs as detective cases, without leaving the editor",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "publisher": "beatsbytrobi",
   "license": "MIT",
   "repository": { "type": "git", "url": "https://github.com/BeatsByTrobi/coldcase.git", "directory": "vscode" },
