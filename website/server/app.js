@@ -90,7 +90,7 @@ export function createApp({ config, db, countryOf, provider, fetch = globalThis.
   }
 
   async function answerFor(req, url, ip) {
-    const c = { config, db, keys, stats, billing, mail, fetch, req, query: url.searchParams, cookies: {}, form: undefined }
+    const c = { config, db, keys, stats, billing, mail, fetch, req, query: url.searchParams, cookies: {}, form: new URLSearchParams() }
     const cookies = []
     const done = (answer) => ({ ...answer, cookies })
     for (const pair of (req.headers.cookie ?? '').split(/;\s*/)) {
@@ -141,7 +141,7 @@ export function createApp({ config, db, countryOf, provider, fetch = globalThis.
     }
     if (needs) {
       if (!c.user) return done(wantsJson ? c.json({ next: '/login' }, 401) : c.redirect('/login'))
-      if (req.method === 'POST' && !same(c.csrf, (c.form?.get('csrf') ?? req.headers['x-csrf']) || '')) return message("That didn't work", 'This page was open for too long. Open it again and try once more.', 403)
+      if (req.method === 'POST' && !same(c.csrf, (c.form.get('csrf') ?? req.headers['x-csrf']) || '')) return message("That didn't work", 'This page was open for too long. Open it again and try once more.', 403)
       if (needs === 'recent' && !accounts.isRecent(c)) {
         const next = `/confirm?next=${encodeURIComponent(req.method === 'GET' ? url.pathname : '/account')}`
         return done(wantsJson ? c.json({ next }, 403) : c.redirect(next))

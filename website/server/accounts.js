@@ -218,7 +218,7 @@ export function reset(c) {
 export async function resetCode(c) {
   if (!c.allowAddress('code', 30, 900)) return resetCodePage(c, SLOW_DOWN, 429)
   const password = c.form.get('password') ?? ''
-  const problem = passwordProblem(password, getFlow(c, 'reset')?.email ?? '')
+  const problem = passwordProblem(password) // without looking at the email: that would tell if there is an account
   if (problem) return resetCodePage(c, problem)
   const flow = tryFlow(c, 'reset')
   const hash = await hashPassword(password)

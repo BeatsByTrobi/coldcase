@@ -176,3 +176,24 @@ test('weak passwords are refused', async (t) => {
     assert.equal((await site.visitor().post('/register', { email: ADMIN, password })).status, 400, password.slice(0, 20))
   }
 })
+
+test('the reset page does not give away who has an account', async (t) => {
+  const site = await start(t)
+  await registered(site, 'second@example.com')
+  const answers = []
+  for (const email of ['second@example.com', 'nobody@example.com']) {
+    const me = site.visitor()
+    const asked = await me.post('/reset', { email })
+    for (const password of ['my second home is blue', 'nobody lives in here', 'five brown teapots']) answers.push([email, asked.location, (await me.post('/reset/code', { code: '12345678', password })).text])
+  }
+  assert.deepEqual(answers.slice(0, 3).map((a) => a.slice(1)), answers.slice(3).map((a) => a.slice(1)))
+})
+
+test('strange requests get an answer, not a crash', async (t) => {
+  const site = await start(t)
+  const headers = { 'content-type': 'application/json' }
+  for (const path of ['/login', '/register', '/reset', '/verify', '/login/passkey']) {
+    for (const body of ['null', '{', '[]']) assert.ok((await site.visitor().send('POST', path, { headers, body })).status < 500, `${path} ${body}`)
+  }
+  assert.equal((await site.visitor().send('POST', '/login', { body: 'x'.repeat(70_000) })).status, 413)
+})
