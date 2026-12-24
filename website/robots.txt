@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /account
+Disallow: /admin
+Disallow: /api/
+
+Sitemap: https://coldcase.lol/sitemap.xml
