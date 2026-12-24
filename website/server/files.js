@@ -1,0 +1,65 @@
+// The public pages: plain files, read once when the server starts and sent from memory.
+import { createHash } from 'node:crypto'
+import { readdirSync, readFileSync } from 'node:fs'
+import { extname, join } from 'node:path'
+import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
+import { escape } from './html.js'
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml',
+  '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp', '.mp4': 'video/mp4', '.woff2': 'font/woff2' }
+
+// The legal pages say who runs the site and how to reach them. Those come from the server's settings.
+function fill(text, { contact, operator, hosting }) {
+  const put = (all, name, value) => (value ? all.replace(new RegExp(`<!--${name}-->[\\s\\S]*?<!--/${name}-->`, 'g'), () => value) : all)
+  text = put(text, 'contact', contact && `<a href="mailto:${escape(contact)}">${escape(contact)}</a>`)
+  text = put(text, 'operator', operator && escape(operator))
+  return put(text, 'hosting', hosting && escape(hosting))
+}
+
+// Only files straight in the folder with a type from the list. The server's own code is never one of them.
+export function loadFiles(folder, prefix, config) {
+  const files = new Map()
+  for (const { name } of readdirSync(folder, { withFileTypes: true }).filter((entry) => entry.isFile())) {
+    const type = TYPES[extname(name)]
+    if (!type) continue
+    let body = readFileSync(join(folder, name))
+    if (name.endsWith('.html')) body = Buffer.from(fill(body.toString(), config))
+    const small = /text|xml|javascript/.test(type) && { br: brotliCompressSync(body, { params: { [constants.BROTLI_PARAM_QUALITY]: 9 } }), gzip: gzipSync(body) }
+    files.set(prefix + name, { type, body, small, page: name.endsWith('.html'), etag: `"${createHash('sha256').update(body).digest('base64url').slice(0, 22)}"` })
+  }
+  return files
+}
+
+export function sendFile(req, res, file) {
+  const headers = { 'content-type': file.type, 'cache-control': file.page ? 'no-cache' : 'public, max-age=3600', vary: 'accept-encoding' }
+  const accepts = req.headers['accept-encoding'] ?? ''
+  const coding = file.small && (/\bbr\b/.test(accepts) ? 'br' : /\bgzip\b/.test(accepts) ? 'gzip' : undefined)
+  const etag = coding ? file.etag.replace(/"$/, `-${coding}"`) : file.etag
+  headers.etag = etag
+  if (req.headers['if-none-match']?.split(/,\s*/).includes(etag)) return void res.writeHead(304, headers).end()
+  let body = coding ? file.small[coding] : file.body
+  let status = 200
+  if (coding) headers['content-encoding'] = coding
+  if (!file.small) {
+    headers['accept-ranges'] = 'bytes' // Safari only plays videos it can ask for in parts
+    const [, first, last] = req.headers.range?.match(/^bytes=(\d*)-(\d*)$/) ?? []
+    if (first || last) {
+      const start = first ? +first : Math.max(0, body.length - last)
+      const end = first && last ? Math.min(+last, body.length - 1) : body.length - 1
+      if (start > end) return void res.writeHead(416, { 'content-range': `bytes */${body.length}` }).end()
+      headers['content-range'] = `bytes ${start}-${end}/${body.length}`
+      body = body.subarray(start, end + 1)
+      status = 206
+    }
+  }
+  res.writeHead(status, { ...headers, 'content-length': body.length }).end(req.method === 'HEAD' ? undefined : body)
+}
+
+// Every outside link on the public pages, for counting clicks.
+export function outsideLinks(files, base) {
+  const links = new Set()
+  for (const { page, body } of files.values()) {
+    if (page) for (const [, url] of body.toString().matchAll(/<a\b[^>]*href="(https?:[^"]+)"/g)) links.add(url.replace(/&amp;/g, '&'))
+  }
+  return new Set([...links].filter((url) => !url.startsWith(base)).map((url) => new URL(url).href))
+}

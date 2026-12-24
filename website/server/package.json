@@ -1,0 +1,19 @@
+{
+  "name": "coldcase-website",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@ip-location-db/geo-whois-asn-country-mmdb": "^2.3.2026061719",
+    "@simplewebauthn/server": "^14.2.1",
+    "mmdb-lib": "^3.0.5",
+    "uqr": "^0.1.3"
+  }
+}
