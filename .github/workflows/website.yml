@@ -1,6 +1,6 @@
 name: Website
 
-# Puts website/ on GitHub Pages. Turn that on once, under Settings, Pages,
+# Puts the public pages of website/ on GitHub Pages. Turn that on once, under Settings, Pages,
 # Source: GitHub Actions. Until then this does nothing.
 on:
   push:
@@ -34,10 +34,13 @@ jobs:
           else
             echo "::notice::GitHub Pages is off. Turn it on under Settings, Pages, Source: GitHub Actions."
           fi
+      - run: |
+          mkdir pages
+          find website -maxdepth 1 -type f ! -name '*.md' ! -name 'Dockerfile' ! -name '.*' -exec cp {} pages/ \;
       - uses: actions/upload-pages-artifact@v5
         if: steps.pages.outputs.on
         with:
-          path: website
+          path: pages
       - uses: actions/deploy-pages@v5
         if: steps.pages.outputs.on
         id: deploy

@@ -238,3 +238,32 @@ jobs:
         run: |
           [Environment]::GetEnvironmentVariable('Path', 'User') -split ';'
           Get-ChildItem -ErrorAction SilentlyContinue "$env:LOCALAPPDATA\Programs\Python", 'C:\Program Files\Python313' | Format-Table FullName
+
+  website:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+        working-directory: website/server
+      - run: npm test
+        working-directory: website/server
+      - run: npm audit --omit=dev --audit-level=high
+        working-directory: website/server
+      - name: The container starts, answers and keeps its data
+        run: |
+          docker build -t website .
+          start() { docker run -d --name "$1" -p 3000:3000 -v data:/data website; timeout 30 sh -c 'until curl -fs localhost:3000/healthz; do sleep 1; done'; }
+          start one
+          curl -fs -A 'Mozilla Firefox/140' localhost:3000/ >/dev/null
+          docker stop one
+          start two
+          docker exec two node -e "const {DatabaseSync}=require('node:sqlite');const r=new DatabaseSync('/data/coldcase.db').prepare(\"SELECT views FROM stats WHERE kind='all'\").get();if(r?.views!==1)process.exit(1)"
