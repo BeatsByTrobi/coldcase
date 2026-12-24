@@ -18,3 +18,7 @@ python -m http.server 8000 --directory website
 
 Then open <http://localhost:8000>. All links are relative, so it also works in a
 subfolder such as `example.com/coldcase/`.
+
+The exception is the link preview that Discord and other apps show. It needs full addresses, so if
+the site moves, change the `og:url` and `og:image` lines at the top of both pages.
+`social-card.png` is the picture in that preview.
