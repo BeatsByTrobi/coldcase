@@ -14,7 +14,7 @@ const show = (value) => {
 }
 export const html = (parts, ...values) => raw(parts.reduce((all, part, n) => all + show(values[n - 1]) + part))
 
-const FOOT = html`<footer class="wrap">
+const foot = (user) => html`<footer class="wrap">
   <p>Coldcase is free and open source, under the MIT License</p>
   <nav aria-label="Footer">
     <a href="/">Home</a>
@@ -23,6 +23,7 @@ const FOOT = html`<footer class="wrap">
     <a href="/privacy.html">Privacy</a>
     <a href="/cookies.html">Cookies</a>
     <a href="/contact.html">Contact</a>
+    ${user ? html`<a href="/account">Account</a>` : html`<a href="/login">Log in</a>`}
   </nav>
 </footer>`
 
@@ -55,7 +56,7 @@ ${script && html`<script src="${script}" defer></script>`}
 <main id="main" class="${wide ? 'wrap app' : 'wrap desk'}">
 ${body}
 </main>
-${FOOT}
+${foot(user)}
 </body>
 </html>`}\n`
 }

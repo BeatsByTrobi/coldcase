@@ -26,6 +26,7 @@
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
 <script src="clicks.js" defer></script>
+<script src="demo.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -70,7 +71,7 @@
 <section class="wrap" id="watch">
   <h2>Watch a case get solved</h2>
   <p>This is the practice case. Play it yourself with <code>coldcase demo</code>, right after installing.</p>
-  <video src="demo.mp4" poster="demo.webp" width="1440" height="900" controls muted playsinline preload="none" aria-label="A 22 second recording: reading the case file, accusing a suspect, fixing the bug and closing the case"></video>
+  <video src="demo.mp4" poster="demo.webp" width="1440" height="900" controls muted playsinline preload="metadata" aria-label="A 22 second recording: reading the case file, accusing a suspect, fixing the bug and closing the case"></video>
 </section>
 
 <section class="wrap" id="how">
@@ -119,7 +120,7 @@
   <div class="hosting">
     <div>
       <h3>On your own machine</h3>
-      <p class="cost">Free</p>
+      <div class="cost"><p>Free</p></div>
       <ul>
         <li>You install it, update it and make the backups</li>
         <li>Your case files stay with you</li>
@@ -129,7 +130,7 @@
     </div>
     <div>
       <h3>Coldcase Cloud</h3>
-      <p class="cost">Paid only <span>Not open yet</span></p>
+      <div class="cost"><p>Paid only</p><p class="state">Not open yet</p></div>
       <ul>
         <li>We run it and keep it updated</li>
         <li>Your case files, which include code from your fixes, are stored on our hardware</li>

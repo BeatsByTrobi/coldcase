@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { createApp } from './app.js'
 import { missing, readConfig } from './config.js'
 import { backup, clean, openDatabase } from './db.js'
+import { createPaddle } from './paddle.js'
 import { openCountries } from './stats.js'
 
 process.umask(0o077) // only this user may read the database and its backups
@@ -19,7 +20,7 @@ try {
 }
 for (const words of missing(config)) console.log(`Note: ${words}.`)
 
-const { server, stats } = createApp({ config, db, countryOf: openCountries() })
+const { server, stats } = createApp({ config, db, countryOf: openCountries(), provider: config.paddle && createPaddle(config.paddle) })
 const attempt = (what, work) => () => {
   try { work() } catch (error) { console.error(`${what} failed:`, error.message) }
 }

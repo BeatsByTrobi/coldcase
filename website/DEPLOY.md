@@ -38,7 +38,9 @@ the image. Never put a value in this repository, a commit message or a chat.
 | `BASE_URL` | Optional | Only if it isn't `https://coldcase.lol` |
 | `PORT` | Optional | Only if it isn't `3000` |
 | `DATA_DIR` | Optional | Only if it isn't `/data` |
-| `PROXY_HOPS` | Optional | How many proxies stand in front. `1` for ServerOS alone, `2` with Cloudflare's proxy on |
+| `PROXY_HOPS` | Optional | Leave it empty on ServerOS: its own proxies are recognised. Only with a proxy that has a public address in front, such as Cloudflare: how many proxies there are in total |
+| `PADDLE_API_KEY` | Later | Leave it empty until Cloud opens |
+| `PADDLE_WEBHOOK_SECRET` | Later | Leave it empty until Cloud opens |
 
 To make `APP_SECRET`, run this on the server:
 
@@ -56,7 +58,7 @@ what is missing, never a value.
 3. Go to `/register`, open "I run Coldcase" and register with an address from `ADMIN_EMAILS`
 4. Add a passkey and turn on two-factor on the account page
 5. Visit the home page from your phone and look at `/admin`: your own country should show up. If it
-   says Unknown for everyone, `PROXY_HOPS` is wrong
+   says Unknown for everyone, clear `PROXY_HOPS`, and check that the proxy passes on `X-Forwarded-For`
 
 To take someone's access away, remove their address from `ADMIN_EMAILS` and restart. It works at once,
 also where they are still logged in.
@@ -67,6 +69,22 @@ also where they are still logged in.
   until it says verified. Turn off open and click tracking for the domain
 - Discord: on the OAuth2 page of the application, add the redirect
   `https://coldcase.lol/account/discord/callback`
+
+## Payments, later
+
+Paddle is the provider for Coldcase Cloud. It is the seller to the customer, takes care of VAT, and has
+cards, PayPal, Apple Pay and Google Pay for subscriptions. Wero and iDEAL only work there for one-time
+payments. It pays out once a month, from $100.
+
+Cloud is not open. There is no checkout, no product and no price in the code, and without the two Paddle
+settings `/webhooks/billing` doesn't exist. `server/paddle.js` can already check and read Paddle's messages and
+cancel a subscription. Before Cloud can open, it still needs:
+
+- A Paddle account that is approved, with the product and its price
+- A checkout that the server starts, with `custom_data.user_id` set to the ID of the account
+- The webhook `https://coldcase.lol/webhooks/billing` in Paddle, for all `subscription.` events, and an API key that
+  may only change subscriptions
+- Terms for Cloud, and Paddle in the privacy policy
 
 ## IP addresses
 

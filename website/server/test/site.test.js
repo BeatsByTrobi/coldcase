@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict'
+import { createHmac } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
 import { flag } from '../admin.js'
 import { addressOf } from '../app.js'
-import { createBilling } from '../billing.js'
+import { CHECKOUT_OPEN, createBilling } from '../billing.js'
 import { missing, readConfig } from '../config.js'
 import { backup, clean, now, openDatabase } from '../db.js'
 import { createMailer } from '../mail.js'
+import { createPaddle } from '../paddle.js'
 import { openCountries, today } from '../stats.js'
 import { registered, start } from './helpers.js'
 
@@ -96,10 +98,14 @@ test('the country comes from a list on this server', () => {
 
 test('only the address added by our own proxy is believed', () => {
   const req = (value) => ({ headers: { 'x-forwarded-for': value }, socket: { remoteAddress: '::ffff:172.18.0.2' } })
+  // Caddy and nginx on our own server, without any setting.
+  for (const chain of ['203.0.113.5', '1.1.1.1, 203.0.113.5', '203.0.113.5, 172.18.0.3', '1.1.1.1, 203.0.113.5, 172.18.0.3, 10.0.0.1']) assert.equal(addressOf(req(chain)), '203.0.113.5')
+  assert.equal(addressOf(req('192.168.1.20')), '192.168.1.20')
+  assert.equal(addressOf(req('')), '172.18.0.2')
   assert.equal(addressOf(req('1.1.1.1, 203.0.113.5'), 1), '203.0.113.5')
   assert.equal(addressOf(req('1.1.1.1, 203.0.113.5, 10.0.0.1'), 2), '203.0.113.5')
   assert.equal(addressOf(req('1.1.1.1'), 0), '172.18.0.2')
-  assert.equal(addressOf(req('<script>'), 1), '')
+  assert.equal(addressOf(req('<script>'), 1), '172.18.0.2')
 })
 
 test('the admin page shows every statistic, also when names contain code', async (t) => {
@@ -173,16 +179,19 @@ test('robots.txt and the sitemap match the pages', async (t) => {
 test('the legal pages show who and how from the settings, and are honest without them', async (t) => {
   const empty = await start(t)
   const contact = (await empty.visitor().get('/contact.html')).text
-  assert.match(contact, /still being set up/)
+  assert.doesNotMatch(contact, /being set up|not set|email address|address above|with-contact|\{contact\}/)
+  assert.match(contact, /<h2>How to reach us<\/h2>\s*<p><a href="https:\/\/github\.com\/BeatsByTrobi\/coldcase\/issues">Open an issue/)
+  for (const page of ['privacy', 'terms']) assert.doesNotMatch((await empty.visitor().get(`/${page}.html`)).text, /being set up|not set|write to|\{contact\}/)
   assert.match(contact, /not a registered company/)
   const site = await start(t, { env: { CONTACT_EMAIL: 'hello@example.com', OPERATOR_NAME: 'Jo <Tester>', HOSTING_PROVIDER: 'A Host' } })
   for (const page of ['contact', 'privacy']) {
     const { text } = await site.visitor().get(`/${page}.html`)
     assert.match(text, /mailto:hello@example\.com/)
     assert.match(text, /Jo &lt;Tester&gt;/)
-    assert.doesNotMatch(text, /being set up/)
+    assert.doesNotMatch(text, /with-?(out)?-contact|\{contact\}|Open an issue on GitHub<\/a>\. That/)
   }
-  assert.match((await site.visitor().get('/privacy.html')).text, /A Host/)
+  assert.match((await site.visitor().get('/contact.html')).text, /<h2>Bugs and ideas<\/h2>/)
+  assert.match((await site.visitor().get('/privacy.html')).text, /a server at A Host/)
 })
 
 test('files: nothing private is served, and videos, caching and compression work', async (t) => {
@@ -226,9 +235,56 @@ test('billing: events count once, in order, and decide who has Cloud', async (t)
   assert.deepEqual(provider.cancelled, ['s'])
 })
 
+const SECRET = 'pdl_ntfset_only_for_tests'
+const signed = (event, { secret = SECRET, at = now() } = {}) => {
+  const body = JSON.stringify(event)
+  return [Buffer.from(body), { 'paddle-signature': `ts=${at};h1=${createHmac('sha256', secret).update(`${at}:${body}`).digest('hex')}` }]
+}
+test('Paddle: only messages with its signature count, and each state is read right', async (t) => {
+  const site = await start(t)
+  await registered(site)
+  const { id } = site.db.prepare('SELECT id FROM users').get()
+  const asked = []
+  const paddle = createPaddle({ key: 'pdl_sdbx_apikey_test', secret: SECRET }, async (url, options) => { asked.push([url, options.headers.authorization, options.body]); return new Response('{}', { status: asked.length > 1 ? 500 : 200 }) })
+  const billing = createBilling(site.db, paddle)
+  let n = 0
+  const event = (data, type = 'subscription.updated') => ({ event_id: `evt_${++n}`, event_type: type, occurred_at: new Date(Date.now() + n).toISOString(), data: { id: 'sub_1', customer_id: 'ctm_1', status: 'active', scheduled_change: null, custom_data: { user_id: id }, ...data } })
+  const send = (...all) => billing.webhook(...signed(...all))
+  assert.equal(send(event(), { secret: 'another' }), 400)
+  assert.equal(send(event(), { at: now() - 3600 }), 400, 'an old message')
+  assert.equal(billing.webhook(Buffer.from('{}'), {}), 400)
+  assert.equal(send(event({}, 'transaction.completed')), 200)
+  assert.equal(send(event({ custom_data: null })), 200)
+  assert.equal(billing.subscription(id).status, 'none')
+  send(event({}, 'subscription.created'))
+  assert.equal(billing.hasCloud(id), true)
+  send(event({ status: 'past_due' }))
+  assert.equal(billing.hasCloud(id), true)
+  const end = new Date(Date.now() + 60_000).toISOString()
+  send(event({ scheduled_change: { action: 'cancel', effective_at: end } }))
+  assert.equal(billing.subscription(id).status, 'cancelled')
+  assert.equal(billing.hasCloud(id), true, 'paid until the end')
+  send(event({ status: 'canceled', canceled_at: new Date(Date.now() - 1000).toISOString() }, 'subscription.canceled'))
+  assert.equal(billing.hasCloud(id), false)
+  send(event({ id: 'sub_2' }, 'subscription.created'))
+  send(event({ status: 'canceled', canceled_at: new Date(0).toISOString() }, 'subscription.canceled'))
+  assert.equal(billing.hasCloud(id), true, 'the old subscription cannot end the new one')
+  await billing.stop(id)
+  assert.deepEqual(asked, [['https://sandbox-api.paddle.com/subscriptions/sub_2/cancel', 'Bearer pdl_sdbx_apikey_test', '{"effective_from":"immediately"}']])
+  await assert.rejects(billing.stop(id), /status 500/)
+})
+
+test('the footer always leads to the account, and labels are read apart', async (t) => {
+  const site = await start(t)
+  for (const path of ['/login', '/register', '/reset', '/nothing-here']) assert.match((await site.visitor().get(path)).text, /<footer[\s\S]+href="\/login">Log in</, path)
+  assert.match((await (await registered(site)).get('/account')).text, /<footer[\s\S]+href="\/account">Account</)
+  assert.match((await site.visitor().get('/')).text, /<p>Paid only<\/p><p class="state">Not open yet<\/p>/)
+})
+
 test('nothing can be bought', async (t) => {
   const site = await start(t)
   assert.equal((await site.visitor().send('POST', '/webhooks/billing', { body: '{}' })).status, 404)
+  assert.equal(CHECKOUT_OPEN, false)
   for (const path of ['/checkout', '/buy', '/pricing', '/billing']) assert.equal((await site.visitor().get(path)).status, 404)
   for (const name of PAGES) assert.doesNotMatch((await site.visitor().get(`/${name}`)).text, /[€$£]\s?\d|\d\s?(euro|EUR|USD)\b/, name)
 })

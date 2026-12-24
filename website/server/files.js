@@ -8,12 +8,16 @@ import { escape } from './html.js'
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml',
   '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp', '.mp4': 'video/mp4', '.woff2': 'font/woff2' }
 
-// The legal pages say who runs the site and how to reach them. Those come from the server's settings.
+// The legal pages say who runs the site and how to reach them. Those come from the server's settings. The files hold
+// wording that is right without them, and <!--with-contact ... --> has what to say once there is an address.
 function fill(text, { contact, operator, hosting }) {
-  const put = (all, name, value) => (value ? all.replace(new RegExp(`<!--${name}-->[\\s\\S]*?<!--/${name}-->`, 'g'), () => value) : all)
-  text = put(text, 'contact', contact && `<a href="mailto:${escape(contact)}">${escape(contact)}</a>`)
-  text = put(text, 'operator', operator && escape(operator))
-  return put(text, 'hosting', hosting && escape(hosting))
+  const put = (name, value) => { text = text.replace(new RegExp(`<!--${name}-->([\\s\\S]*?)<!--/${name}-->`, 'g'), (_, words) => value ?? words) }
+  const mail = contact && `<a href="mailto:${escape(contact)}">${escape(contact)}</a>`
+  text = text.replace(/<!--with-contact([\s\S]*?)-->/g, (_, words) => (mail ? words.trim().replaceAll('{contact}', () => mail) : ''))
+  put('without-contact', mail && '')
+  put('operator', operator && escape(operator))
+  put('hosting', hosting && `a server at ${escape(hosting)}`)
+  return text
 }
 
 // Only files straight in the folder with a type from the list. The server's own code is never one of them.

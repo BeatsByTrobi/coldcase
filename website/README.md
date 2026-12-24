@@ -5,8 +5,8 @@ isn't part of the program people install.
 
 - The files in this folder are the public pages: plain HTML and CSS, with nothing to build
 - `server/` is a small Node server that sends them, and has the accounts, the admin page and the
-  groundwork for payments. Accounts are closed: only addresses in `ADMIN_EMAILS` can have one, and
-  nothing can be bought
+  groundwork for payments through Paddle. Accounts are closed: only addresses in `ADMIN_EMAILS` can
+  have one, and nothing can be bought
 - [DEPLOY.md](DEPLOY.md) explains how to run it and which settings it needs
 
 `index.html` is the home page and `wiki.html` is the wiki. When a command or a rule in the

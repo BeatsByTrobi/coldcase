@@ -11,7 +11,7 @@ import { folder, html, page } from './html.js'
 import { createMailer } from './mail.js'
 import * as passkeys from './passkeys.js'
 import { AddressLimits, same, secrets, sha256 } from './security.js'
-import { Stats } from './stats.js'
+import { isPrivate, Stats } from './stats.js'
 
 // Who may open what: nothing for everyone, 'user' after logging in, 'recent' if that was less than 15 minutes ago.
 const ROUTES = {
@@ -171,10 +171,10 @@ async function readBody(req, max = 64 * 1024) {
   return Buffer.concat(parts)
 }
 
-// Each proxy adds the address it saw at the end, so only the last ones can be trusted. The rest can be made up.
+// Each proxy adds the address it saw at the end, and a visitor can make up the ones before that. Our own proxies have
+// private addresses, so the last public one is the visitor. PROXY_HOPS says exactly which one to take instead.
 export function addressOf(req, proxies) {
-  const seen = (req.headers['x-forwarded-for'] ?? '').split(',').map((v) => v.trim()).filter(Boolean)
-  const found = (proxies > 0 && seen.at(-proxies)) || req.socket.remoteAddress || ''
-  const ip = found.replace(/^::ffff:/i, '')
-  return isIP(ip) ? ip : ''
+  const seen = (req.headers['x-forwarded-for'] ?? '').split(',').map((v) => v.trim().replace(/^::ffff:/i, '')).filter((v) => isIP(v))
+  const found = proxies === undefined ? seen.findLast((ip) => !isPrivate(ip)) ?? seen.at(-1) : proxies > 0 ? seen.at(-proxies) : undefined
+  return found ?? (req.socket.remoteAddress ?? '').replace(/^::ffff:/i, '')
 }

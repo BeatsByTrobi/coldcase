@@ -13,11 +13,14 @@ export function readConfig(env) {
     discord: text(env.DISCORD_CLIENT_ID) && text(env.DISCORD_CLIENT_SECRET)
       ? { id: text(env.DISCORD_CLIENT_ID), secret: text(env.DISCORD_CLIENT_SECRET) } : undefined,
     contact: text(env.CONTACT_EMAIL), operator: text(env.OPERATOR_NAME), hosting: text(env.HOSTING_PROVIDER),
-    // How many proxies in front of this server add to X-Forwarded-For. ServerOS has one.
-    proxies: env.PROXY_HOPS === undefined || env.PROXY_HOPS === '' ? 1 : Number(env.PROXY_HOPS),
+    // Only for a proxy with a public address in front, such as Cloudflare: how many add to X-Forwarded-For.
+    proxies: text(env.PROXY_HOPS) === undefined ? undefined : Number(env.PROXY_HOPS),
+    // For Coldcase Cloud, later. Without both of them the website knows no payment provider.
+    paddle: text(env.PADDLE_API_KEY) && text(env.PADDLE_WEBHOOK_SECRET)
+      ? { key: text(env.PADDLE_API_KEY), secret: text(env.PADDLE_WEBHOOK_SECRET) } : undefined,
   }
   if (config.secret && config.secret.length < 32) throw new Error('APP_SECRET is too short. Use at least 32 random characters.')
-  if (!Number.isInteger(config.proxies) || config.proxies < 0) throw new Error('PROXY_HOPS must be a number, such as 1.')
+  if (config.proxies !== undefined && (!Number.isInteger(config.proxies) || config.proxies < 0)) throw new Error('PROXY_HOPS must be a number, such as 1.')
   return config
 }
 
