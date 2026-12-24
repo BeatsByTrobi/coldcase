@@ -9,6 +9,7 @@
   ·
   <a href="#quick-start">Docs</a>
   ·
+  <a href="https://coldcase.lol">Website</a> ·
   <a href="#dashboard">Dashboard</a>
   ·
   <a href="#troubleshooting">FAQ</a>
@@ -448,7 +449,7 @@ play a case in a real VS Code, install `@vscode/test-electron` and run
 `node vscode/test/run.js`. GitHub runs both for every change.
 
 The public website is in [`website/`](website/). It is plain HTML and CSS, separate
-from the dashboard. Pushing a change to it updates GitHub Pages.
+from the dashboard, and lives at <https://coldcase.lol>.
 
 <details>
 <summary>Making a release</summary>
