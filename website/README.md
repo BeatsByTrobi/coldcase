@@ -1,18 +1,25 @@
 # Coldcase website
 
-The public website: plain HTML and CSS, with nothing to build. It is separate from
-the dashboard and isn't part of the program people install.
+The public website, with accounts and statistics behind it. It is separate from the dashboard and
+isn't part of the program people install.
+
+- The files in this folder are the public pages: plain HTML and CSS, with nothing to build
+- `server/` is a small Node server that sends them, and has the accounts, the admin page and the
+  groundwork for payments. Accounts are closed: only addresses in `ADMIN_EMAILS` can have one, and
+  nothing can be bought
+- [DEPLOY.md](DEPLOY.md) explains how to run it and which settings it needs
 
 `index.html` is the home page and `wiki.html` is the wiki. When a command or a rule in the
-game changes, update the wiki too.
+game changes, update the wiki too. `terms.html`, `privacy.html`, `cookies.html` and `contact.html`
+describe what the server does, so change them together with it, and the date at the top too. A new
+page also goes in `sitemap.xml`.
 
-It lives at <https://coldcase.lol>, on our own server. After a change here, copy this folder to
-that server too.
+It lives at <https://coldcase.lol>, on our own server, which deploys this folder from `main`.
 
-`.github/workflows/website.yml` also puts a copy on GitHub Pages after every change on `main`. Its
+`.github/workflows/website.yml` also puts a copy of the public pages on GitHub Pages after every change on `main`. Its
 pages name coldcase.lol as the real address, so search engines show that one.
 
-To host it somewhere else, upload this folder to any web host. To see it on your own computer:
+To see only the public pages on your own computer:
 
 ```sh
 python -m http.server 8000 --directory website
@@ -22,5 +29,14 @@ Then open <http://localhost:8000>. All links are relative, so it also works in a
 subfolder such as `example.com/coldcase/`.
 
 The exception is the link preview that Discord and other apps show. It needs full addresses, so if
-the site moves, change the `canonical`, `og:url` and `og:image` lines at the top of both pages.
+the site moves, change the `canonical`, `og:url` and `og:image` lines at the top of every page.
 `social-card.png` is the picture in that preview.
+
+## What we use
+
+- [IP to country list](https://github.com/sapics/ip-location-db) of ip-location-db, CC0. It is on the
+  server, so no address is sent to anyone. Update it now and then with `npm update` in `server/`
+- Country shapes from [Natural Earth](https://www.naturalearthdata.com), public domain
+- Flags from [Twemoji](https://github.com/jdecked/twemoji), CC BY 4.0, in the font of
+  [country-flag-emoji-polyfill](https://github.com/talkjs/country-flag-emoji-polyfill), because Windows
+  has no flag emojis

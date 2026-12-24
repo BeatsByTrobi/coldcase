@@ -448,8 +448,8 @@ folder with `jest` and `vitest` folders in it, each with that tool installed by 
 play a case in a real VS Code, install `@vscode/test-electron` and run
 `node vscode/test/run.js`. GitHub runs both for every change.
 
-The public website is in [`website/`](website/). It is plain HTML and CSS, separate
-from the dashboard, and lives at <https://coldcase.lol>.
+The public website is in [`website/`](website/), with a small server behind it. It is
+separate from the dashboard and lives at <https://coldcase.lol>.
 
 <details>
 <summary>Making a release</summary>
