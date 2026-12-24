@@ -67,7 +67,8 @@
       <li><a href="#github">Link GitHub</a></li>
       <li><a href="#docker">Docker</a></li>
       <li><a href="#network">Reach it from elsewhere</a></li>
-      <li><a href="#security">Security</a></li></ul></li>
+      <li><a href="#security">Security</a></li>
+      <li><a href="#cloud">Coldcase Cloud</a></li></ul></li>
     <li><a href="#commands">Commands</a></li>
     <li><a href="#projects">Supported projects</a></li>
     <li><a href="#trouble">Troubleshooting</a></li>
@@ -341,6 +342,11 @@ COLDCASE_PASSWORD='choose a long password' PROJECTS=~/code docker compose up -d<
   <li>Nothing in the browser can run a project's code or change a case</li>
   <li>Pages use no JavaScript and load nothing from other sites</li>
 </ul>
+
+<h3 id="cloud">Coldcase Cloud</h3>
+<p>If you don't want to host the dashboard, we plan to run it for you on our hardware. It's a paid service with no free plan, and it isn't open yet. It covers the dashboard only. You scan and solve cases with the command on your own computer.</p>
+<p>Case files include code from your fixes, and with Cloud they're stored on our hardware. If they have to stay with you, host the dashboard yourself.</p>
+<p><a href="https://github.com/BeatsByTrobi/coldcase/issues/new?title=Interested%20in%20Coldcase%20Cloud">Tell us you're interested</a> in a GitHub issue. Issues are public, so leave out private details.</p>
 </section>
 
 <section id="commands">
@@ -442,7 +448,7 @@ COLDCASE_PASSWORD='choose a long password' PROJECTS=~/code docker compose up -d<
 <p>Coldcase doesn't edit your code. It works on copies. But the tests it runs are your project's own, so if they write to a real database or delete files, they'll do that here too.</p>
 
 <h3>Does my code leave my computer?</h3>
-<p>No. Everything runs locally, and there's no account to make.</p>
+<p>No. Everything runs locally, and there's no account to make. The exception will be <a href="#cloud">Coldcase Cloud</a>, if you choose it once it opens.</p>
 
 <h3>What if I fix the bug in another way?</h3>
 <p>That counts. Only the tests decide.</p>
@@ -454,7 +460,7 @@ COLDCASE_PASSWORD='choose a long password' PROJECTS=~/code docker compose up -d<
 <p>Yes, any git project with supported tests. Clone it, install its dependencies and scan. That runs its code, so choose one you trust.</p>
 
 <h3>Does it cost anything?</h3>
-<p>No. Coldcase is free and open source, under the MIT License.</p>
+<p>No. Coldcase is free and open source, under the MIT License, and that includes the dashboard you host yourself. Only <a href="#cloud">Coldcase Cloud</a>, where we host the dashboard for you, will be paid.</p>
 </section>
 
 <section id="contribute">
