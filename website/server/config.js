@@ -25,12 +25,17 @@ export function readConfig(env) {
 }
 
 // What is still missing, in words for the log and the admin page. Never the values.
-export const missing = (config) => [
-  [config.secret, 'APP_SECRET is not set, so nobody can log in'],
-  [config.admins.length, 'ADMIN_EMAILS is not set, so nobody can register'],
-  [config.resend, 'RESEND_API_KEY is not set, so no email is sent'],
-  [config.discord, 'Discord is not set up, so accounts cannot be linked to it'],
-  [config.contact, 'CONTACT_EMAIL is not set, so the legal pages show no email address'],
-  [config.operator, 'OPERATOR_NAME is not set, so the legal pages do not name who runs Coldcase'],
-  [config.hosting, 'HOSTING_PROVIDER is not set, so the privacy policy does not name the hosting company'],
-].filter(([value]) => !value).map(([, words]) => words)
+const NEEDED = [
+  ['secret', 'APP_SECRET is not set, so nobody can sign up or log in'],
+  ['resend', 'RESEND_API_KEY is not set, so nobody can sign up or reset a password'],
+]
+const OPTIONAL = [
+  ['admins', 'ADMIN_EMAILS is not set, so nobody can open the admin pages'],
+  ['discord', 'Discord is not set up, so accounts cannot be linked to it'],
+  ['contact', 'CONTACT_EMAIL is not set, so the legal pages show no email address'],
+  ['operator', 'OPERATOR_NAME is not set, so the legal pages show the GitHub name of who runs Coldcase'],
+  ['hosting', 'HOSTING_PROVIDER is not set, so the privacy policy does not name the hosting company'],
+]
+const without = (config, list) => list.filter(([name]) => !config[name]?.length && !config[name]?.id).map(([, words]) => words)
+export const broken = (config) => without(config, NEEDED)
+export const missing = (config) => [...broken(config), ...without(config, OPTIONAL)]

@@ -2,7 +2,7 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { createApp } from './app.js'
-import { missing, readConfig } from './config.js'
+import { broken, missing, readConfig } from './config.js'
 import { backup, clean, openDatabase } from './db.js'
 import { createPaddle } from './paddle.js'
 import { openCountries } from './stats.js'
@@ -18,7 +18,10 @@ try {
   console.error('Is the volume mounted on /data, and may the user node (1000) write there?')
   process.exit(1)
 }
-for (const words of missing(config)) console.log(`Note: ${words}.`)
+for (const words of missing(config)) {
+  if (broken(config).includes(words)) console.error(`ERROR: ${words}. Visitors see that accounts don't work for now.`)
+  else console.log(`Note: ${words}.`)
+}
 
 const { server, stats } = createApp({ config, db, countryOf: openCountries(), provider: config.paddle && createPaddle(config.paddle) })
 const attempt = (what, work) => () => {

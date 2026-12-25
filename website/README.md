@@ -5,14 +5,15 @@ isn't part of the program people install.
 
 - The files in this folder are the public pages: plain HTML and CSS, with nothing to build
 - `server/` is a small Node server that sends them, and has the accounts, the admin page and the
-  groundwork for payments through Paddle. Accounts are closed: only addresses in `ADMIN_EMAILS` can
-  have one, and nothing can be bought
+  groundwork for payments through Paddle. Everyone can make an account, the addresses in
+  `ADMIN_EMAILS` are the admins, and nothing can be bought
 - [DEPLOY.md](DEPLOY.md) explains how to run it and which settings it needs
 
 `index.html` is the home page and `wiki.html` is the wiki. When a command or a rule in the
 game changes, update the wiki too. `terms.html`, `privacy.html`, `cookies.html` and `contact.html`
 describe what the server does, so change them together with it, and the date at the top too. A new
-page also goes in `sitemap.xml`.
+page also goes in `sitemap.xml`. The menu at the top of each page is a copy for GitHub Pages. The one
+people see comes from `menu()` in `server/html.js`, and a test compares the two.
 
 It lives at <https://coldcase.lol>, on our own server, which deploys this folder from `main`.
 

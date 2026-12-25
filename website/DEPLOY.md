@@ -27,7 +27,7 @@ the image. Never put a value in this repository, a commit message or a chat.
 | Name | Needed for | What to fill in |
 | --- | --- | --- |
 | `APP_SECRET` | Accounts | At least 32 random characters. Keep it: with another one, two-factor stops working |
-| `ADMIN_EMAILS` | Accounts | The addresses that may have an account, with commas between them |
+| `ADMIN_EMAILS` | Accounts | The addresses that can open the admin pages, with commas between them. Everyone else gets a normal account |
 | `RESEND_API_KEY` | Accounts | An API key from Resend that may only send |
 | `MAIL_FROM` | Accounts | The sender, such as `Coldcase <noreply@coldcase.lol>`, on a domain verified at Resend |
 | `CONTACT_EMAIL` | Legal pages | A public address. Everyone can see it |
@@ -48,25 +48,28 @@ To make `APP_SECRET`, run this on the server:
 openssl rand -base64 48
 ```
 
-Without these values the public pages still work and accounts stay off. The log and the admin page say
-what is missing, never a value.
+Without `APP_SECRET` or `RESEND_API_KEY` the public pages still work, but visitors who want to sign up see
+that it doesn't work right now. The log then starts with a line with `ERROR` that names the setting, never a
+value. The admin page lists what else is missing.
 
 ## First time
 
 1. Set the app up as above and deploy
 2. Open `https://coldcase.lol/healthz`. It says `ok`
-3. Go to `/register`, open "I run Coldcase" and register with an address from `ADMIN_EMAILS`
+3. Sign up at `/register` with an address from `ADMIN_EMAILS`. The menu then shows Admin
 4. Add a passkey and turn on two-factor on the account page
 5. Visit the home page from your phone and look at `/admin`: your own country should show up. If it
    says Unknown for everyone, clear `PROXY_HOPS`, and check that the proxy passes on `X-Forwarded-For`
 
-To take someone's access away, remove their address from `ADMIN_EMAILS` and restart. It works at once,
+To make someone a normal user again, remove their address from `ADMIN_EMAILS` and restart. It works at once,
 also where they are still logged in.
 
 ## Resend and Discord
 
 - Resend: add `coldcase.lol` as a domain, put the DNS records it shows at your DNS provider, and wait
-  until it says verified. Turn off open and click tracking for the domain
+  until it says verified. Before that, Resend refuses the emails and nobody can sign up.
+  Everyone who signs up costs at least one email, so check the limit of your plan. The website itself sends
+  at most 300 codes an hour. Turn off open and click tracking for the domain
 - Discord: on the OAuth2 page of the application, add the redirect
   `https://coldcase.lol/account/discord/callback`
 

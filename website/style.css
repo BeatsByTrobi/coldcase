@@ -17,7 +17,15 @@ img{display:block;max-width:100%;height:auto}
 .brand{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:500;text-decoration:none}
 nav{display:flex;align-items:center;gap:24px;font-size:15px}
 nav a{color:var(--dim);text-decoration:none;transition:color var(--ease)}
-nav a:hover{color:var(--text)}
+nav a:hover,nav [aria-current]{color:var(--text)}
+nav .button.main{color:#1b1408}
+nav button{padding:0;border:0;background:none;color:var(--dim);font:inherit;cursor:pointer;transition:color var(--ease)}
+nav button:hover{color:var(--text)}
+nav .near{display:none}
+.menu{position:fixed;inset:72px max(32px,calc((100vw - 1200px)/2 + 32px)) auto auto;min-width:200px;padding:8px;border:1px solid rgba(237,237,237,.16);border-radius:12px;background:var(--raised);color:var(--text);font-size:15px}
+.menu a,.menu button{display:block;width:100%;padding:8px 12px;border-radius:8px;text-align:left;line-height:28px}
+.menu a:hover,.menu button:hover{background:rgba(237,237,237,.06)}
+.menu form{margin:0}
 .button{display:inline-flex;align-items:center;height:48px;padding:0 20px;border:1px solid var(--line);
 border-radius:8px;background:var(--raised);color:var(--text);font-weight:500;text-decoration:none;
 transition:border-color var(--ease),background-color var(--ease)}
@@ -85,14 +93,16 @@ border-radius:8px;font-size:15px;line-height:24px;user-select:all}
 footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;
 margin-top:128px!important;padding-top:32px;padding-bottom:48px;color:var(--dim);font-size:15px}
 footer nav{flex-wrap:wrap;gap:8px 24px}
-@media(max-width:960px){.hero,.split{grid-template-columns:minmax(0,1fr);gap:48px}
+@media(max-width:960px){nav .far{display:none}
+nav .near{display:block}
+.hero,.split{grid-template-columns:minmax(0,1fr);gap:48px}
 .hero{min-height:0}
 .steps{grid-template-columns:repeat(2,minmax(0,1fr))}
 .steps.three{grid-template-columns:minmax(0,1fr)}
 h1{font-size:44px;line-height:48px}}
 @media(max-width:600px){.wrap{padding-left:16px;padding-right:16px}
+.menu{right:16px}
 section{padding-top:80px}
-.top nav a:not(.button,[href="wiki.html"]){display:none}
 .hero{padding-top:32px}
 h1{font-size:40px;line-height:44px}
 h2{font-size:28px;line-height:36px}

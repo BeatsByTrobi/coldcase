@@ -11,21 +11,20 @@ test('sessions can be seen and ended', async (t) => {
   assert.match(page, /Firefox on Windows/)
   const id = page.match(/name="id" value="([\w-]{12})">\s*<button class="link" aria-label="Log out/)[1]
   await me.post('/account/sessions/remove', { id })
-  assert.equal((await other.get('/account')).location, '/login')
+  assert.equal((await other.get('/account')).location, '/login?next=%2Faccount')
   assert.equal((await me.get('/account')).status, 200)
   site.db.prepare('UPDATE sessions SET seen=seen-14*86400-1').run()
-  assert.equal((await me.get('/account')).location, '/login', 'two weeks without a visit')
+  assert.equal((await me.get('/account')).location, '/login?next=%2Faccount', 'two weeks without a visit')
 })
 
-test('changing the email needs a code from the new address, and only admins fit', async (t) => {
+test('changing the email needs a code from the new address, and works for everyone', async (t) => {
   const site = await start(t)
   const me = await registered(site)
-  assert.equal((await me.post('/account/email', { email: 'normal@example.com' })).status, 400)
   assert.equal((await me.post('/account/email', { email: 'second@example.com' })).location, '/account/email/code')
   assert.equal(site.mails.at(-1).to, 'second@example.com')
   assert.equal((await me.post('/account/email/code', { code: lastCode(site) })).location, '/account?done=email')
   assert.equal(site.mails.at(-1).to, ADMIN, 'the old address hears about it')
-  assert.equal((await site.visitor().post('/login', { email: 'second@example.com', password: PASSWORD })).location, '/admin')
+  assert.equal((await site.visitor().post('/login', { email: 'second@example.com', password: PASSWORD })).location, '/cloud.html')
 })
 
 function pretendDiscord(id) {
@@ -93,10 +92,18 @@ test('deleting the account removes everything about the person', async (t) => {
   assert.ok(files.includes('An account was deleted'))
 })
 
-test('without settings the public site works and accounts are off', async (t) => {
-  const site = await start(t, { env: { APP_SECRET: '', ADMIN_EMAILS: '' } })
-  assert.equal((await site.visitor().get('/')).status, 200)
-  const { status, text } = await site.visitor().get('/login')
-  assert.equal(status, 503)
-  assert.match(text, /Accounts are not open yet/)
+test('a missing setting gives a friendly error, and the public pages still work', async (t) => {
+  for (const [name, broken] of [['APP_SECRET', ['/login', '/register', '/reset']], ['RESEND_API_KEY', ['/register', '/reset']]]) {
+    const site = await start(t, { env: { [name]: '' } })
+    for (const path of ['/', '/cloud.html']) assert.equal((await site.visitor().get(path)).status, 200)
+    for (const path of broken) {
+      const { status, text } = await site.visitor().get(path)
+      assert.equal(status, 503, `${name} ${path}`)
+      assert.match(text, /Please try again later/)
+      assert.doesNotMatch(text, /not open|APP_SECRET|RESEND/)
+    }
+  }
+  const { broken } = await import('../config.js')
+  assert.equal(broken({ admins: [] }).length, 2)
+  assert.equal(broken({ secret: 'x', resend: 'y', admins: [] }).length, 0)
 })

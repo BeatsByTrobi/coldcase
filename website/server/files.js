@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
-import { escape } from './html.js'
+import { escape, html, loginLink, menu } from './html.js'
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml',
   '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp', '.mp4': 'video/mp4', '.woff2': 'font/woff2' }
@@ -20,6 +20,24 @@ function fill(text, { contact, operator, hosting }) {
   return text
 }
 
+// What depends on who is looking: the menu, the link in the footer, and a part of the Cloud page.
+export function personal(text, { user, admin, csrf, here } = {}) {
+  const put = (name, value) => { text = text.replace(new RegExp(`<!--${name}-->([\\s\\S]*?)<!--/${name}-->`), (_, words) => value ?? words) }
+  put('nav', menu({ user, admin, csrf, here }))
+  put('login', loginLink(user))
+  put('member', user && html`<section id="account">
+<h2>Your Cloud</h2>
+<p>You're logged in as ${user.email}. There is no dashboard here yet, because Cloud isn't open. Once it opens, you'll find yours on this page.</p>
+<table class="state"><tbody>
+<tr><th scope="row">Your account</th><td>Ready</td></tr>
+<tr><th scope="row">Your dashboard</th><td>Not available yet</td></tr>
+<tr><th scope="row">Paid plan</th><td>None. Nothing can be bought</td></tr>
+</tbody></table>
+<div class="actions"><a class="button main" href="/account">Account settings</a><a class="button" href="/wiki.html#dashboard-install">Host the dashboard yourself</a></div>
+</section>`)
+  return text
+}
+
 // Only files straight in the folder with a type from the list. The server's own code is never one of them.
 export function loadFiles(folder, prefix, config) {
   const files = new Map()
@@ -27,11 +45,20 @@ export function loadFiles(folder, prefix, config) {
     const type = TYPES[extname(name)]
     if (!type) continue
     let body = readFileSync(join(folder, name))
-    if (name.endsWith('.html')) body = Buffer.from(fill(body.toString(), config))
+    const text = name.endsWith('.html') ? fill(body.toString(), config) : undefined
+    if (text) body = Buffer.from(personal(text, { here: prefix + name }))
     const small = /text|xml|javascript/.test(type) && { br: brotliCompressSync(body, { params: { [constants.BROTLI_PARAM_QUALITY]: 9 } }), gzip: gzipSync(body) }
-    files.set(prefix + name, { type, body, small, page: name.endsWith('.html'), etag: `"${createHash('sha256').update(body).digest('base64url').slice(0, 22)}"` })
+    files.set(prefix + name, { type, body, small, text, page: Boolean(text), etag: `"${createHash('sha256').update(body).digest('base64url').slice(0, 22)}"` })
   }
   return files
+}
+
+// For someone who is logged in. It has their name in it, so nothing may keep a copy.
+export function sendPersonal(req, res, file, who) {
+  const zip = /\bgzip\b/.test(req.headers['accept-encoding'] ?? '')
+  const text = personal(file.text, who)
+  res.writeHead(200, { 'content-type': file.type, 'cache-control': 'private, no-store', ...(zip && { 'content-encoding': 'gzip' }) })
+    .end(req.method === 'HEAD' ? undefined : zip ? gzipSync(text) : text)
 }
 
 export function sendFile(req, res, file) {

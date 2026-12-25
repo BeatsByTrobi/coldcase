@@ -1,41 +1,73 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { ROUTES } from '../app.js'
-import { ADMIN, lastCode, PASSWORD, registered, start, withTwoFactor, words } from './helpers.js'
+import { ADMIN, lastCode, NORMAL, PASSWORD, registered, start, withTwoFactor, words } from './helpers.js'
 
-test('someone who is not an admin cannot register, and gets the same answer as an admin', async (t) => {
+test('anyone can sign up, confirm, log out, log in and reset a password', async (t) => {
   const site = await start(t)
-  const [stranger, admin] = [site.visitor(), site.visitor()]
-  const answers = [await stranger.post('/register', { email: 'visitor@example.com', password: PASSWORD }), await admin.post('/register', { email: ADMIN, password: PASSWORD })]
-  assert.deepEqual(answers.map((a) => [a.status, a.location]), [[303, '/verify'], [303, '/verify']])
-  assert.equal((await stranger.get('/verify')).text, (await admin.get('/verify')).text)
-  assert.deepEqual(site.mails.map((m) => m.to), [ADMIN])
-  // Not even with the code that was sent to the admin.
-  assert.equal((await stranger.post('/verify', { code: lastCode(site) })).status, 400)
-  assert.equal(site.db.prepare('SELECT count(*) AS n FROM users').get().n, 0)
-  assert.ok(!site.everything().includes('visitor@example.com'))
+  const me = await registered(site, NORMAL)
+  assert.match((await me.get('/account')).text, /visitor@example\.com/)
+  assert.equal((await me.post('/logout')).location, '/login')
+  assert.equal((await me.get('/account')).location, '/login?next=%2Faccount')
+  assert.equal((await me.post('/login', { email: NORMAL, password: PASSWORD })).location, '/cloud.html')
+  await me.post('/logout')
+  await me.post('/reset', { email: NORMAL })
+  assert.equal((await me.post('/reset/code', { code: lastCode(site), password: 'five brown teapots' })).location, '/login?done=reset')
+  assert.equal((await me.post('/login', { email: NORMAL, password: 'five brown teapots' })).location, '/cloud.html')
 })
 
-test('someone who is taken off the list is out at once, and cannot log in or reset', async (t) => {
+test('a normal user never gets into the admin pages, an admin does', async (t) => {
+  const site = await start(t)
+  const [me, admin] = [await registered(site, NORMAL), await registered(site)]
+  const pages = Object.entries(ROUTES).filter(([key, [, needs]]) => /admin/.test(key) || needs === 'admin')
+  assert.equal(pages.length, 2)
+  for (const [key, [, needs]] of pages) {
+    const [method, path] = key.split(' ')
+    assert.equal(needs, 'admin', key)
+    const answer = await me.send(method, path)
+    assert.equal(answer.status, 403, key)
+    assert.doesNotMatch(answer.text, /Views|Audit|admin@example/, key)
+    assert.equal((await admin.send(method, path)).status, 200, key)
+  }
+  // Also not by asking for it, or by changing to an admin's address without being able to read its mail.
+  assert.equal((await me.get('/admin?range=week&admin=true', { headers: { 'x-admin': '1' } })).status, 403)
+  await me.post('/account/email', { email: ADMIN })
+  assert.equal((await me.post('/account/email/code', { code: '12345678' })).status, 400)
+  assert.equal((await me.get('/admin')).status, 403)
+  assert.doesNotMatch((await me.get('/account')).text, /href="\/admin"/)
+  assert.match((await admin.get('/account')).text, /href="\/admin"/)
+})
+
+test('an admin who is taken off the list is a normal user at once', async (t) => {
   const site = await start(t)
   const me = await registered(site)
   assert.equal((await me.get('/admin')).status, 200)
-  site.db.prepare("UPDATE users SET email='normal@example.com'").run()
-  assert.equal((await me.get('/admin')).location, '/login')
-  assert.equal((await me.get('/account')).location, '/login')
-  assert.equal((await site.visitor().post('/login', { email: 'normal@example.com', password: PASSWORD })).status, 400)
-  const mails = site.mails.length
-  assert.equal((await site.visitor().post('/reset', { email: 'normal@example.com' })).location, '/reset/code')
-  assert.equal(site.mails.length, mails)
+  site.db.prepare("UPDATE users SET email='former@example.com'").run()
+  assert.equal((await me.get('/admin')).status, 403)
+  assert.equal((await me.get('/account')).status, 200)
 })
 
-test('the pages say accounts are closed, without a date, price or waitlist', async (t) => {
+test('after logging in you get back to the page you asked for, but never to another site', async (t) => {
   const site = await start(t)
-  for (const path of ['/login', '/register']) {
-    const { text } = await site.visitor().get(path)
-    assert.match(words(text), /Accounts are not open yet\./)
-    assert.doesNotMatch(words(text), /soon|waitlist|€|\$\d|20\d\d/i)
+  await registered(site)
+  const { location } = await site.visitor().get('/admin')
+  assert.equal(location, '/login?next=%2Fadmin')
+  const me = site.visitor()
+  assert.match((await me.get(location)).text, /action="\/login\?next=%2Fadmin"/)
+  assert.equal((await me.post(location, { email: ADMIN, password: PASSWORD })).location, '/admin')
+  for (const next of ['https://evil.example', '//evil.example', '/logout', '/admin/../x']) {
+    const other = site.visitor()
+    const path = `/login?next=${encodeURIComponent(next)}`
+    assert.doesNotMatch((await other.get(path)).text, /action="[^"]*next/)
+    assert.equal((await other.post(path, { email: ADMIN, password: PASSWORD })).location, '/cloud.html')
   }
+})
+
+test('when an email cannot be sent, the page says so', async (t) => {
+  const site = await start(t, { mail: async () => false })
+  const { status, text } = await site.visitor().post('/register', { email: NORMAL, password: PASSWORD })
+  assert.equal(status, 503)
+  assert.match(words(text), /We couldn't send the email/)
 })
 
 test('every page that needs a login sends strangers away', async (t) => {
@@ -43,22 +75,22 @@ test('every page that needs a login sends strangers away', async (t) => {
   const stranger = site.visitor()
   const closed = Object.entries(ROUTES).filter(([, [, needs]]) => needs).map(([key]) => key.split(' '))
   assert.ok(closed.length > 20)
-  for (const [method, path] of closed) assert.equal((await stranger.send(method, path)).location, '/login', `${method} ${path}`)
+  for (const [method, path] of closed) assert.equal((await stranger.send(method, path)).location.split('?')[0], '/login', `${method} ${path}`)
   const open = Object.keys(ROUTES).filter((key) => !ROUTES[key][1])
   assert.ok(open.every((key) => /^(GET|POST) \/(register|verify|login|reset)/.test(key)), open.join())
 })
 
-test('an admin can register, log out and log in', async (t) => {
+test('passwords and sessions are not readable in the database', async (t) => {
   const site = await start(t)
   const me = await registered(site)
   assert.match((await me.get('/account')).text, /admin@example\.com/)
   const old = me.cookies.get('session')
   assert.equal((await me.post('/logout')).location, '/login')
   me.cookies.set('session', old)
-  assert.equal((await me.get('/account')).location, '/login')
+  assert.equal((await me.get('/account')).location, '/login?next=%2Faccount')
   assert.equal((await me.post('/login', { email: ADMIN, password: 'not this one' }, { csrf: '' })).status, 400)
   const answer = await me.post('/login', { email: 'Admin@Example.com ', password: PASSWORD }, { csrf: '' })
-  assert.equal(answer.location, '/admin')
+  assert.equal(answer.location, '/cloud.html')
   assert.match(answer.headers['set-cookie'].join(), /HttpOnly; SameSite=Lax/)
   const { password } = site.db.prepare('SELECT password FROM users').get()
   assert.match(password, /^scrypt\$65536\$8\$2\$/)
@@ -96,7 +128,7 @@ test('a code stops working after 15 minutes, after 5 wrong tries and after it wa
   code = await ask()
   assert.equal((await site.visitor().post('/verify', { code })).status, 400, 'in another browser')
   const flow = me.cookies.get('flow')
-  assert.equal((await me.post('/verify', { code })).location, '/account')
+  assert.equal((await me.post('/verify', { code })).location, '/cloud.html')
   const again = site.visitor()
   again.cookies.set('flow', flow)
   assert.equal((await again.post('/verify', { code })).status, 400)
@@ -144,7 +176,7 @@ test('resetting the password logs out everywhere and keeps two-factor on', async
   assert.equal((await other.post('/reset/code', { code: '1', password: 'five brown teapots' })).status, 400)
   assert.equal((await other.post('/reset/code', { code, password: 'short' })).status, 400)
   assert.equal((await other.post('/reset/code', { code: `${code.slice(0, 4)} ${code.slice(4)}`, password: 'five brown teapots' })).location, '/login?done=reset')
-  assert.equal((await me.get('/account')).location, '/login')
+  assert.equal((await me.get('/account')).location, '/login?next=%2Faccount')
   assert.equal((await other.post('/login', { email: ADMIN, password: PASSWORD })).status, 400)
   assert.equal((await other.post('/login', { email: ADMIN, password: 'five brown teapots' })).location, '/login/code')
 })

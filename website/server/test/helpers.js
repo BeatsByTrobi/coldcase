@@ -12,6 +12,7 @@ import { totp } from '../security.js'
 
 export const PASSWORD = 'seven quiet lanterns'
 export const ADMIN = 'admin@example.com'
+export const NORMAL = 'visitor@example.com'
 const FIREFOX = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0'
 
 const freePort = () => new Promise((done) => {
@@ -23,10 +24,10 @@ export async function start(t, { env = {}, ...options } = {}) {
   const port = await freePort()
   const base = `http://localhost:${port}`
   const config = readConfig({ BASE_URL: base, PORT: String(port), DATA_DIR: folder, APP_SECRET: 'only-for-tests-'.repeat(3),
-    ADMIN_EMAILS: `${ADMIN}, second@example.com`, ...env })
+    ADMIN_EMAILS: ADMIN, RESEND_API_KEY: 'pretend', ...env })
   const db = openDatabase(join(folder, 'coldcase.db'))
   const mails = []
-  const app = createApp({ config, db, countryOf: (ip) => (ip.startsWith('203.') ? 'NL' : 'XX'), mail: async (to, message) => { mails.push({ to, ...message }) }, ...options })
+  const app = createApp({ config, db, countryOf: (ip) => (ip.startsWith('203.') ? 'NL' : 'XX'), mail: async (to, message) => { return Boolean(mails.push({ to, ...message })) }, ...options })
   await new Promise((done) => app.server.listen(port, done))
   t.after(async () => {
     app.server.closeAllConnections()
@@ -79,7 +80,7 @@ export async function registered(site, email = ADMIN) {
   const me = site.visitor()
   await me.post('/register', { email, password: PASSWORD })
   const { location } = await me.post('/verify', { code: lastCode(site) })
-  if (location !== '/account') throw new Error('Registering failed')
+  if (location !== '/cloud.html') throw new Error('Registering failed')
   return me
 }
 

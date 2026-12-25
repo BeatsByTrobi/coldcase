@@ -6,14 +6,15 @@ import * as accounts from './accounts.js'
 import { adminPage, logPage } from './admin.js'
 import { createBilling } from './billing.js'
 import * as discord from './discord.js'
-import { loadFiles, outsideLinks, sendFile } from './files.js'
+import { loadFiles, outsideLinks, sendFile, sendPersonal } from './files.js'
 import { folder, html, page } from './html.js'
 import { createMailer } from './mail.js'
 import * as passkeys from './passkeys.js'
 import { AddressLimits, same, secrets, sha256 } from './security.js'
 import { isPrivate, Stats } from './stats.js'
 
-// Who may open what: nothing for everyone, 'user' after logging in, 'recent' if that was less than 15 minutes ago.
+// Who may open what: nothing for everyone, 'user' after logging in, 'recent' if that was less than 15 minutes ago,
+// 'admin' for the addresses in ADMIN_EMAILS.
 const ROUTES = {
   'GET /register': [accounts.registerPage], 'POST /register': [accounts.register],
   'GET /verify': [accounts.verifyPage], 'POST /verify': [accounts.verify],
@@ -38,7 +39,7 @@ const ROUTES = {
   'POST /account/sessions/remove': [accounts.removeSession, 'user'],
   'POST /account/export': [accounts.exportData, 'recent'],
   'GET /account/delete': [accounts.deletePage, 'recent'], 'POST /account/delete': [accounts.deleteAccount, 'recent'],
-  'GET /admin': [adminPage, 'user'], 'GET /admin/log': [logPage, 'user'],
+  'GET /admin': [adminPage, 'admin'], 'GET /admin/log': [logPage, 'admin'],
 }
 
 const POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; media-src 'self'; " +
@@ -53,6 +54,19 @@ export function createApp({ config, db, countryOf, provider, fetch = globalThis.
   // Without a secret nothing can be signed, so accounts stay off. The public pages still work.
   const keys = config.secret && secrets(config.secret)
   const cookieName = (name) => (config.https ? `__Host-${name}` : name)
+
+  function readCookies(req) {
+    const cookies = {}
+    for (const pair of (req.headers.cookie ?? '').split(/;\s*/)) {
+      const at = pair.indexOf('=')
+      for (const name of ['session', 'flow']) if (pair.slice(0, at) === cookieName(name)) cookies[name] = pair.slice(at + 1)
+    }
+    return cookies
+  }
+  function whoIs(cookies) {
+    const found = keys && accounts.readSession({ config, db, cookies })
+    return found && { ...found, csrf: keys.sign(`csrf ${sha256(cookies.session)}`) }
+  }
 
   async function handle(req, res) {
     if (!URL.canParse(req.url, config.base)) return void res.writeHead(400).end()
@@ -71,6 +85,7 @@ export function createApp({ config, db, countryOf, provider, fetch = globalThis.
       return void res.writeHead(200, { 'content-type': 'text/plain', 'cache-control': 'no-store' }).end('ok')
     }
     if (headers.host === `www.${config.host}`) return void res.writeHead(301, { location: config.base + url.pathname + url.search }).end()
+    if (path === '/cloud') return void res.writeHead(301, { location: '/cloud.html' }).end()
     if (path === '/index.html') return void res.writeHead(301, { location: '/' }).end()
 
     const ip = addressOf(req, config.proxies)
@@ -78,6 +93,8 @@ export function createApp({ config, db, countryOf, provider, fetch = globalThis.
     if (file) {
       if (req.method !== 'GET' && req.method !== 'HEAD') return void res.writeHead(405, { allow: 'GET, HEAD' }).end()
       if (file.page && req.method === 'GET' && headers['sec-purpose'] === undefined && limits.allow(ip, 'views', 300, 3600)) stats.view(path === '/' ? 'Home' : path.slice(1), headers, ip)
+      const who = file.page && whoIs(readCookies(req))
+      if (who) return sendPersonal(req, res, file, { ...who, here: path })
       return sendFile(req, res, file)
     }
 
@@ -90,20 +107,18 @@ export function createApp({ config, db, countryOf, provider, fetch = globalThis.
   }
 
   async function answerFor(req, url, ip) {
-    const c = { config, db, keys, stats, billing, mail, fetch, req, query: url.searchParams, cookies: {}, form: new URLSearchParams() }
+    const c = { config, db, keys, stats, billing, mail, fetch, req, query: url.searchParams, cookies: readCookies(req), form: new URLSearchParams() }
     const cookies = []
     const done = (answer) => ({ ...answer, cookies })
-    for (const pair of (req.headers.cookie ?? '').split(/;\s*/)) {
-      const at = pair.indexOf('=')
-      for (const name of ['session', 'flow']) if (pair.slice(0, at) === cookieName(name)) c.cookies[name] = pair.slice(at + 1)
-    }
     c.setCookie = (name, value, age) => cookies.push(`${cookieName(name)}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${config.https ? '; Secure' : ''}`)
     c.redirect = (location) => ({ status: 303, location })
     c.json = (data, status = 200) => ({ status, type: 'application/json', body: JSON.stringify(data) })
     c.publicPage = (parts, status = 200) => ({ status, body: page(parts) })
-    c.page = (parts, status = 200) => ({ status, body: page({ ...parts, user: c.user, csrf: c.csrf, here: url.pathname }) })
+    c.page = (parts, status = 200) => ({ status, body: page({ ...parts, user: c.user, admin: c.admin, csrf: c.csrf, here: url.pathname }) })
     c.allowAddress = (what, max, seconds) => limits.allow(ip, what, max, seconds)
-    const message = (title, text, status) => c.page({ title, body: html`<div class="narrow">${folder('Case closed', html`<h1>${title}</h1><p>${text}</p><a class="button main" href="/">Go to the home page</a>`)}</div>` }, status)
+    const message = (title, text, status) => c.page({ title, body: html`<div class="narrow">${folder('Coldcase', html`<h1>${title}</h1><p>${text}</p><a class="button main" href="/">Go to the home page</a>`)}</div>` }, status)
+
+    Object.assign(c, whoIs(c.cookies))
 
     if (req.method === 'POST' && url.pathname === '/webhooks/billing') {
       const body = await readBody(req)
@@ -112,7 +127,10 @@ export function createApp({ config, db, countryOf, provider, fetch = globalThis.
     const route = ROUTES[`${req.method} ${url.pathname}`]
     const isClick = req.method === 'POST' && url.pathname === '/api/click'
     if (!route && !isClick) return message('This file is missing', "We looked in every drawer, but there's nothing at this address.", 404)
-    if (!keys && !isClick) return message('Accounts are not open yet', "You don't need one to play. Install Coldcase and start your first case.", 503)
+    // Which setting is missing is in the log, from when the server started.
+    if (!isClick && (!keys || (!config.resend && /^\/(register|reset)$/.test(url.pathname)))) {
+      return message("This doesn't work right now", "Something is wrong on our side. Please try again later. You don't need an account to play on your own computer.", 503)
+    }
 
     const wantsJson = /json/.test(req.headers['content-type'] ?? '')
     if (req.method === 'POST') {
@@ -134,19 +152,15 @@ export function createApp({ config, db, countryOf, provider, fetch = globalThis.
     }
 
     const [act, needs] = route
-    const found = accounts.readSession(c)
-    if (found) {
-      Object.assign(c, found)
-      c.csrf = keys.sign(`csrf ${sha256(c.cookies.session)}`)
-    }
     if (needs) {
-      if (!c.user) return done(wantsJson ? c.json({ next: '/login' }, 401) : c.redirect('/login'))
+      if (!c.user) return done(wantsJson ? c.json({ next: '/login' }, 401) : c.redirect(accounts.loginPath(req.method === 'GET' ? url.pathname : '')))
+      if (needs === 'admin' && !c.admin) return message('This drawer is locked', 'Only the people who run Coldcase can open it.', 403)
       if (req.method === 'POST' && !same(c.csrf, (c.form.get('csrf') ?? req.headers['x-csrf']) || '')) return message("That didn't work", 'This page was open for too long. Open it again and try once more.', 403)
       if (needs === 'recent' && !accounts.isRecent(c)) {
         const next = `/confirm?next=${encodeURIComponent(req.method === 'GET' ? url.pathname : '/account')}`
         return done(wantsJson ? c.json({ next }, 403) : c.redirect(next))
       }
-    } else if (c.user && req.method === 'GET') return c.redirect('/account')
+    } else if (c.user && req.method === 'GET') return c.redirect(accounts.landing(c))
     return done(await act(c))
   }
 

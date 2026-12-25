@@ -25,7 +25,7 @@ async function run(kind) {
   const result = { id: made.id, rawId: text(made.rawId), type: made.type, clientExtensionResults: {}, response: { clientDataJSON: text(response.clientDataJSON) } }
   if (kind === 'add') Object.assign(result.response, { attestationObject: text(response.attestationObject), transports: response.getTransports?.() ?? [] })
   else Object.assign(result.response, { authenticatorData: text(response.authenticatorData), signature: text(response.signature), userHandle: response.userHandle && text(response.userHandle) })
-  location.href = (await send(PATHS[kind], result)).next
+  location.href = (await send(PATHS[kind] + (kind === 'login' ? location.search : ''), result)).next
 }
 
 for (const button of document.querySelectorAll('[data-passkey]')) {

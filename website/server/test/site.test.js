@@ -12,10 +12,10 @@ import { backup, clean, now, openDatabase } from '../db.js'
 import { createMailer } from '../mail.js'
 import { createPaddle } from '../paddle.js'
 import { openCountries, today } from '../stats.js'
-import { registered, start } from './helpers.js'
+import { ADMIN, NORMAL, registered, start, words } from './helpers.js'
 
 const ROOT = new URL('../../', import.meta.url).pathname
-const PAGES = ['', 'wiki.html', 'terms.html', 'privacy.html', 'cookies.html', 'contact.html']
+const PAGES = ['', 'cloud.html', 'wiki.html', 'terms.html', 'privacy.html', 'cookies.html', 'contact.html']
 const counts = (site, kind) => {
   site.stats.flush()
   return Object.fromEntries(site.db.prepare('SELECT name,views,visitors FROM stats WHERE kind=?').all(kind).map((r) => [r.name, [r.views, r.visitors]]))
@@ -157,7 +157,7 @@ test('every public page is there, with its own title, description, canonical and
     for (const tag of ['og:title', 'og:description', 'og:image', 'twitter:card']) assert.ok(text.includes(`"${tag}"`), `${name} ${tag}`)
     assert.equal(text.match(/<h1/g).length, 1, `${name} h1`)
     for (const link of ['terms', 'privacy', 'cookies', 'contact']) assert.ok(text.match(/<footer[\s\S]+/)[0].includes(`${link}.html`), `${name} ${link}`)
-    for (const [, url] of text.matchAll(/(?:href|src)="(?!https?:|mailto:|#|data:)([^"#]+)/g)) assert.ok(existsSync(join(ROOT, url)), `${name} links to ${url}`)
+    for (const [, url] of text.matchAll(/(?:href|src)="(?!https?:|mailto:|#|data:)([^"#]+)/g)) assert.ok(url.startsWith('/') ? (await site.visitor().get(url)).status === 200 : existsSync(join(ROOT, url)), `${name} links to ${url}`)
   }
   assert.equal(titles.size, PAGES.length)
 })
@@ -281,6 +281,69 @@ test('the footer always leads to the account, and labels are read apart', async 
   assert.match((await site.visitor().get('/')).text, /<p>Paid only<\/p><p class="state">Not open yet<\/p>/)
 })
 
+const menuOf = (text) => text.match(/<header[\s\S]*?<nav aria-label="Main">([\s\S]*?)<\/nav>/)[1]
+const links = (part) => [...part.matchAll(/<a[^>]*href="([^"]*)"[^>]*>([^<]*)<\/a>/g)].map(([, href, name]) => [name, href])
+test('the menu has Cloud on every page, and shows what fits who is looking', async (t) => {
+  const site = await start(t)
+  const [stranger, me, admin] = [site.visitor(), await registered(site, NORMAL), await registered(site)]
+  const everywhere = [...PAGES.map((name) => `/${name}`), '/nothing-here']
+  const check = async (who, paths, has, not) => {
+    for (const path of paths) {
+      const menu = menuOf((await who.get(path)).text)
+      const [wide, narrow] = menu.split('id="menu"')
+      for (const part of [wide, narrow]) {
+        const names = links(part).map(([name]) => name)
+        assert.equal(names[0], 'Cloud', path)
+        for (const name of has) assert.ok(names.includes(name), `${path}: ${name}`)
+        for (const name of not) assert.ok(!names.includes(name), `${path}: no ${name}`)
+        assert.equal(/>Log out</.test(part), !has.includes('Log in'), path)
+      }
+      assert.match(wide, /<a href="\/cloud\.html"/, `${path}: Cloud is not hidden on a phone`)
+    }
+  }
+  await check(stranger, [...everywhere, '/login', '/register', '/reset'], ['Log in', 'Sign up'], ['Account settings', 'Admin'])
+  await check(me, [...everywhere, '/account'], ['Account settings'], ['Log in', 'Sign up', 'Admin'])
+  await check(admin, [...everywhere, '/account', '/admin'], ['Account settings', 'Admin'], ['Log in', 'Sign up'])
+  // The copy in the files says the same as the one from the server.
+  const full = (href) => new URL(href, 'https://coldcase.lol/').href
+  for (const name of PAGES) {
+    const file = links(menuOf(readFileSync(join(ROOT, name || 'index.html'), 'utf8'))).map(([n, h]) => [n, full(h)])
+    assert.deepEqual(file, links(menuOf((await stranger.get(`/${name}`)).text)).map(([n, h]) => [n, full(h)]), name)
+  }
+})
+
+test('pages for someone who is logged in are never kept or mixed up', async (t) => {
+  const site = await start(t)
+  const me = await registered(site, NORMAL)
+  const headers = { 'accept-encoding': 'gzip' }
+  const { headers: open } = await site.visitor().get('/cloud.html', { headers })
+  const mine = await me.get('/cloud.html', { headers: { 'if-none-match': open.etag } })
+  assert.equal(mine.status, 200)
+  assert.equal(mine.headers['cache-control'], 'private, no-store')
+  assert.equal(mine.headers.etag, undefined)
+  assert.match(mine.text, /logged in as visitor@example\.com/)
+  const stranger = (await site.visitor().get('/cloud.html')).text
+  assert.doesNotMatch(stranger, /visitor@example|Log out/)
+  await me.post('/logout')
+  assert.equal((await me.get('/cloud.html')).text, stranger)
+})
+
+test('Cloud says plainly that it is not open, and accounts are never called closed', async (t) => {
+  const site = await start(t)
+  assert.equal((await site.visitor().get('/cloud')).location, '/cloud.html')
+  const me = await registered(site, NORMAL)
+  for (const who of [site.visitor(), me]) {
+    const text = words((await who.get('/cloud.html')).text.replace(/<head>[\s\S]*<\/head>/, ''))
+    assert.match(text, /paid service without a free plan\. It isn't open yet, and nothing can be bought/)
+    assert.doesNotMatch(text, /[€$£]\s?\d|\b20\d\d\b|soon|waitlist|per month|early access/i)
+  }
+  assert.match(words((await site.visitor().get('/cloud.html')).text), /There is no dashboard behind it yet/)
+  assert.match(words((await me.get('/cloud.html')).text), /Your dashboard Not available yet/)
+  for (const path of [...PAGES.map((name) => `/${name}`), '/login', '/register', '/account']) {
+    for (const who of [site.visitor(), me]) assert.doesNotMatch(words((await who.get(path)).text), /accounts are not open|accounts are closed|only the people who run Coldcase can have/i, path)
+  }
+})
+
 test('nothing can be bought', async (t) => {
   const site = await start(t)
   assert.equal((await site.visitor().send('POST', '/webhooks/billing', { body: '{}' })).status, 404)
@@ -305,6 +368,7 @@ test('emails escape what goes in, and problems never log an address', async (t) 
 test('settings: a short secret is refused, and missing ones are named without values', () => {
   assert.throws(() => readConfig({ APP_SECRET: 'short' }), /at least 32/)
   assert.equal(missing(readConfig({})).length, 7)
+  assert.equal(missing(readConfig({ APP_SECRET: 'x'.repeat(32), RESEND_API_KEY: 'x', ADMIN_EMAILS: ADMIN, CONTACT_EMAIL: 'x', OPERATOR_NAME: 'x', HOSTING_PROVIDER: 'x', DISCORD_CLIENT_ID: 'x', DISCORD_CLIENT_SECRET: 'x' })).length, 0)
   const names = readFileSync(join(ROOT, '.env.example'), 'utf8').split('\n').filter((line) => line && !line.startsWith('#'))
   assert.ok(names.every((line) => /^[A-Z_]+=$/.test(line)), 'the example has names only')
   const used = [...readFileSync(new URL('../config.js', import.meta.url), 'utf8').matchAll(/env\.([A-Z_]+)/g)].map((m) => m[1])

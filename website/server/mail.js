@@ -1,9 +1,12 @@
-// Email through Resend. Every message is plain and short, and never holds more than it needs.
+// Email through Resend. Says if it was accepted. Every message is plain and short, and never holds more than it needs.
 import { escape } from './html.js'
 
 export function createMailer(config, fetch = globalThis.fetch) {
   return async function send(to, { subject, lines, code }) {
-    if (!config.resend) return console.error('An email was not sent: RESEND_API_KEY is not set.')
+    if (!config.resend) {
+      console.error('An email was not sent: RESEND_API_KEY is not set.')
+      return false
+    }
     const spaced = code?.replace(/(\d{4})(\d{4})/, '$1 $2')
     const text = [...lines.slice(0, 1), ...(code ? [spaced] : []), ...lines.slice(1), `Coldcase, ${config.base}`].join('\n\n')
     const p = (words) => `<p style="margin:0 0 16px">${escape(words)}</p>`
@@ -20,8 +23,10 @@ ${p(lines[0])}${code ? `<p style="margin:0 0 16px;font:700 28px/36px 'Courier Ne
       })
       // Only the status: the answer could name the person.
       if (!answer.ok) console.error(`Resend refused an email with status ${answer.status}.`)
+      return answer.ok
     } catch (error) {
       console.error(`Could not reach Resend: ${error.name}`)
+      return false
     }
   }
 }

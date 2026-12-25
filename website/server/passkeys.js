@@ -1,6 +1,6 @@
 // Passkeys (WebAuthn). The browser part is in assets/passkeys.js.
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from '@simplewebauthn/server'
-import { endFlow, log, mayHaveAccount, SLOW_DOWN, startFlow, startSession, tryFlow } from './accounts.js'
+import { endFlow, landing, log, SLOW_DOWN, startFlow, startSession, tryFlow } from './accounts.js'
 import { now } from './db.js'
 import { readBrowser } from './stats.js'
 
@@ -63,9 +63,9 @@ async function check(c) {
 // A passkey is something you have, unlocked with something you know or are. That already is two steps.
 export async function use(c) {
   const user = await check(c)
-  if (!user || !mayHaveAccount(c.config, user.email)) return c.json(FAILED, 400)
+  if (!user) return c.json(FAILED, 400)
   startSession(c, user, 'Logged in with a passkey')
-  return c.json({ next: '/admin' })
+  return c.json({ next: landing(c) })
 }
 export async function confirmWith(c) {
   if (!await check(c)) return c.json(FAILED, 400)

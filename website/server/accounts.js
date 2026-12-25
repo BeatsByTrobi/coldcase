@@ -1,7 +1,7 @@
 // Registering, logging in and the account page.
 //
-// Accounts are closed: only addresses in ADMIN_EMAILS can have one. mayHaveAccount() is the one place that decides,
-// and it is asked when someone registers, logs in, resets a password, and again on every request.
+// Everyone can have an account. Admins are the accounts whose confirmed address is in ADMIN_EMAILS. isAdmin() is the one
+// place that decides, and it is asked again on every request.
 import { renderSVG } from 'uqr'
 import { clean, now, transaction } from './db.js'
 import { folder, html, notice, raw } from './html.js'
@@ -17,7 +17,7 @@ export const SLOW_DOWN = 'Too many tries. Wait a while, then try again.'
 const WRONG_CODE = "That code isn't right, or it's too old."
 const WRONG_LOGIN = "That email and password don't match."
 
-export const mayHaveAccount = (config, email) => config.admins.includes(email.toLowerCase())
+export const isAdmin = (config, email) => config.admins.includes(email.toLowerCase())
 const readEmail = (text) => {
   const email = String(text ?? '').trim().toLowerCase()
   return email.length <= 254 && /^[^\s@<>"',;:]+@[^\s@<>"',;:]+\.[^\s@<>"',;:]+$/.test(email) ? email : undefined
@@ -48,6 +48,8 @@ export function endFlow(c, flow) {
 const codeFits = (c, flow, code) => Boolean(flow?.code) &&
   same(flow.code, c.keys.sign(`${c.cookies.flow} ${String(code ?? '').replace(/\D/g, '')}`))
 
+// Also a limit for everyone together, so nobody can use us to send a flood of email.
+const mayMail = (c, email) => c.allowAddress('mail', 10, 3600) && allow(c.db, limitKeys(c, email)[MAIL], 5, 3600) && allow(c.db, 'mail', 300, 3600)
 const userByEmail = (c, email) => c.db.prepare('SELECT * FROM users WHERE email=?').get(email)
 const limitKeys = (c, email) => ['mail', 'login', 'second'].map((what) => c.keys.sign(`${what} ${email}`))
 const [MAIL, LOGIN, SECOND] = [0, 1, 2]
@@ -66,9 +68,9 @@ export function readSession(c) {
   const found = c.db.prepare('SELECT * FROM sessions WHERE token=? AND created>? AND seen>?')
     .get(sha256(c.cookies.session), now() - 30 * 86400, now() - 14 * 86400)
   const user = found && c.db.prepare('SELECT * FROM users WHERE id=?').get(found.user_id)
-  if (!user || !mayHaveAccount(c.config, user.email)) return
+  if (!user) return
   if (found.seen < now() - 5 * MINUTE) c.db.prepare('UPDATE sessions SET seen=? WHERE id=?').run(now(), found.id)
-  return { session: found, user }
+  return { session: found, user, admin: isAdmin(c.config, user.email) }
 }
 export const isRecent = (c) => c.session.confirmed > now() - RECENT
 
@@ -83,28 +85,33 @@ const csrf = (c) => html`<input type="hidden" name="csrf" value="${c.csrf}">`
 const show = (c, title, tab, body, { bad, stamp, script, status } = {}) => c.page({ title, script, body: html`<div class="narrow">
   ${folder(tab, html`<h1>${title}</h1>${notice(bad, true)}${body}`, stamp)}</div>` }, status ?? (bad ? 400 : 200))
 
-const CLOSED = html`<p><strong>Accounts are not open yet.</strong> Right now only the people who run Coldcase can have one. You don't need an account to play: <a href="/#install">install Coldcase</a> and start your first case.</p>`
+// Where someone goes after logging in: the page they asked for, or else Cloud.
+const AFTER = ['/account', '/admin', '/admin/log']
+const wanted = (c) => AFTER.find((path) => path === c.query.get('next'))
+export const landing = (c) => wanted(c) ?? '/cloud.html'
+export const loginPath = (path) => (AFTER.includes(path) ? `/login?next=${encodeURIComponent(path)}` : '/login')
+const keepNext = (c) => (wanted(c) ? `?next=${encodeURIComponent(wanted(c))}` : '')
 
-export const registerPage = (c, bad, status) => show(c, 'Register', 'Accounts', html`${CLOSED}
-  <details class="team"${bad ? raw(' open') : ''}><summary>I run Coldcase</summary>
+export const registerPage = (c, bad, status) => show(c, 'Sign up', 'New file', html`<p>For Coldcase Cloud. An account costs nothing. Cloud itself isn't open yet, and you don't need an account to <a href="/#install">play on your own computer</a>.</p>
   <form method="post" action="/register">${field('email', 'Email', EMAIL)}${field('password', 'Password', NEW_PASSWORD)}${RULE}
-  <button class="button main">Register</button></form></details>
-  <p class="fine">Already have an account? <a href="/login">Log in</a></p>`, { bad, status, stamp: 'NOT OPEN YET' })
+  <p class="fine">By signing up you agree to our <a href="/terms.html">terms</a>. The <a href="/privacy.html">privacy policy</a> says what we keep.</p>
+  <button class="button main">Sign up</button></form>
+  <p class="fine">Already have an account? <a href="/login">Log in</a></p>`, { bad, status })
 
-export const loginPage = (c, bad, status) => show(c, 'Log in', 'Accounts', html`${CLOSED}
+export const loginPage = (c, bad, status) => show(c, 'Log in', 'Accounts', html`
   ${notice(c.query.get('done') === 'reset' && 'Your password is changed. Log in with the new one.')}
-  <form method="post" action="/login">${field('email', 'Email', EMAIL)}
+  <form method="post" action="/login${keepNext(c)}">${field('email', 'Email', EMAIL)}
   ${field('password', 'Password', 'type="password" autocomplete="current-password" maxlength="200"')}
   <button class="button main">Log in</button></form>
   <button class="button" data-passkey="login" hidden>Use a passkey</button><p class="notice bad" id="passkey-problem" role="alert" hidden></p>
-  <p class="fine"><a href="/reset">Forgot your password?</a> · <a href="/register">Register</a></p>`, { bad, status, script: '/assets/passkeys.js' })
+  <p class="fine"><a href="/reset">Forgot your password?</a> · New here? <a href="/register">Sign up</a></p>`, { bad, status, script: '/assets/passkeys.js' })
 
 const codePage = (c, { title, action, text, extra, button = 'Continue', back }, bad, status) => show(c, title, 'Accounts', html`<p>${text}</p>
   <form method="post" action="${action}">${c.user && csrf(c)}${field('code', 'Code', `${CODE} autofocus`)}${extra}
   <button class="button main">${button}</button></form><p class="fine"><a href="${back}">Start again</a></p>`, { bad, status })
 
 export const verifyPage = (c, bad, status) => codePage(c, { title: 'Check your email', action: '/verify', back: '/register',
-  text: "If this address may have an account, we've sent it a code. It works for 15 minutes." }, bad, status)
+  text: "We've sent you an email with a code. It works for 15 minutes. Nothing there? Look in your spam folder too." }, bad, status)
 export const resetPage = (c, bad, status) => show(c, 'Reset your password', 'Accounts', html`<p>We'll send a code to your email address.</p>
   <form method="post" action="/reset">${field('email', 'Email', EMAIL)}<button class="button main">Send a code</button></form>
   <p class="fine"><a href="/login">Back to log in</a></p>`, { bad, status })
@@ -112,7 +119,7 @@ export const resetCodePage = (c, bad, status) => codePage(c, { title: 'Choose a 
   text: "If this address has an account, we've sent it a code. It works for 15 minutes.", button: 'Change password',
   extra: html`${field('password', 'New password', NEW_PASSWORD)}${RULE}` }, bad, status)
 export const secondPage = (c, bad, status) => show(c, 'One more step', 'Accounts', html`<p>Type the code from your authenticator app. You can also use a recovery code.</p>
-  <form method="post" action="/login/code">${field('code', 'Code', 'autocomplete="one-time-code" maxlength="40" autofocus')}<button class="button main">Log in</button></form>
+  <form method="post" action="/login/code${keepNext(c)}">${field('code', 'Code', 'autocomplete="one-time-code" maxlength="40" autofocus')}<button class="button main">Log in</button></form>
   <p class="fine"><a href="/login">Start again</a></p>`, { bad, status })
 
 // Registering
@@ -123,31 +130,32 @@ export async function register(c) {
   if (!email) return registerPage(c, "That doesn't look like an email address.")
   const problem = passwordProblem(password, email)
   if (problem) return registerPage(c, problem)
-  if (!c.allowAddress('mail', 10, 3600) || !allow(c.db, limitKeys(c, email)[MAIL], 5, 3600)) return registerPage(c, SLOW_DOWN, 429)
+  if (!mayMail(c, email)) return registerPage(c, SLOW_DOWN, 429)
   // From here every address gets the same answer after the same work, so nobody learns who has an account.
   const hash = await hashPassword(password)
-  if (!mayHaveAccount(c.config, email)) startFlow(c, 'register')
-  else if (userByEmail(c, email)) {
+  let sent
+  if (userByEmail(c, email)) {
     startFlow(c, 'register')
-    c.mail(email, { subject: 'You already have an account', lines: ['Someone tried to register at Coldcase with your email address, but you already have an account.',
+    sent = c.mail(email, { subject: 'You already have an account', lines: ['Someone tried to sign up at Coldcase with your email address, but you already have an account.',
       `Forgot your password? Choose a new one at ${c.config.base}/reset. If this wasn't you, you don't have to do anything.`] })
   } else {
     const code = emailCode()
     startFlow(c, 'register', { email, data: { password: hash }, code })
-    c.mail(email, { subject: 'Your Coldcase code', code, lines: ['Use this code to finish registering. It works for 15 minutes.', "If this wasn't you, you can ignore this email."] })
+    sent = c.mail(email, { subject: 'Your Coldcase code', code, lines: ['Use this code to finish signing up. It works for 15 minutes.', "If this wasn't you, you can ignore this email."] })
   }
+  if (!await sent) return registerPage(c, "We couldn't send the email. Check the address, or try again later.", 503)
   return c.redirect('/verify')
 }
 
 export function verify(c) {
   if (!c.allowAddress('code', 30, 900)) return verifyPage(c, SLOW_DOWN, 429)
   const flow = tryFlow(c, 'register')
-  if (!codeFits(c, flow, c.form.get('code')) || !mayHaveAccount(c.config, flow.email) || !endFlow(c, flow)) return verifyPage(c, WRONG_CODE)
+  if (!codeFits(c, flow, c.form.get('code')) || !endFlow(c, flow)) return verifyPage(c, WRONG_CODE)
   if (userByEmail(c, flow.email)) return verifyPage(c, WRONG_CODE)
   const user = { id: token(16) }
   c.db.prepare('INSERT INTO users(id,email,password,created) VALUES(?,?,?,?)').run(user.id, flow.email, JSON.parse(flow.data).password, now())
   startSession(c, user, 'Registered')
-  return c.redirect('/account')
+  return c.redirect(landing(c))
 }
 
 // Logging in
@@ -156,23 +164,23 @@ export async function login(c) {
   const email = readEmail(c.form.get('email'))
   const password = String(c.form.get('password') ?? '').slice(0, 200)
   if (!c.allowAddress('login', 10, 900) || !allow(c.db, limitKeys(c, email ?? '')[LOGIN], 30, 3600)) return loginPage(c, SLOW_DOWN, 429)
-  const user = email && mayHaveAccount(c.config, email) ? userByEmail(c, email) : undefined
+  const user = email ? userByEmail(c, email) : undefined
   if (!await checkPassword(password, user?.password)) {
     if (user) log(c, user.id, 'Login failed')
     return loginPage(c, WRONG_LOGIN)
   }
   if (user.totp) {
     startFlow(c, 'second', { user })
-    return c.redirect('/login/code')
+    return c.redirect(`/login/code${keepNext(c)}`)
   }
   startSession(c, user, 'Logged in')
-  return c.redirect('/admin')
+  return c.redirect(landing(c))
 }
 
 export function loginCode(c) {
   const flow = tryFlow(c, 'second')
   const user = flow && c.db.prepare('SELECT * FROM users WHERE id=?').get(flow.user_id)
-  if (!user || !mayHaveAccount(c.config, user.email)) return loginPage(c, 'That took too long. Log in again.')
+  if (!user) return loginPage(c, 'That took too long. Log in again.')
   if (!c.allowAddress('code', 30, 900) || !allow(c.db, limitKeys(c, user.email)[SECOND], 20, 3600)) return secondPage(c, SLOW_DOWN, 429)
   const how = secondStep(c, user, c.form.get('code'))
   if (!how) {
@@ -181,7 +189,7 @@ export function loginCode(c) {
   }
   if (!endFlow(c, flow)) return loginPage(c, WRONG_CODE)
   startSession(c, user, how)
-  return c.redirect('/admin')
+  return c.redirect(landing(c))
 }
 
 function secondStep(c, user, given) {
@@ -207,8 +215,8 @@ export function logout(c) {
 export function reset(c) {
   const email = readEmail(c.form.get('email'))
   if (!email) return resetPage(c, "That doesn't look like an email address.")
-  if (!c.allowAddress('mail', 10, 3600) || !allow(c.db, limitKeys(c, email)[MAIL], 5, 3600)) return resetPage(c, SLOW_DOWN, 429)
-  const user = mayHaveAccount(c.config, email) ? userByEmail(c, email) : undefined
+  if (!mayMail(c, email)) return resetPage(c, SLOW_DOWN, 429)
+  const user = userByEmail(c, email)
   const code = emailCode()
   startFlow(c, 'reset', user ? { user, email, code } : {})
   if (user) c.mail(email, { subject: 'Reset your password', code, lines: ['Use this code to choose a new password. It works for 15 minutes.', "If this wasn't you, you can ignore this email. Your password stays the same."] })
@@ -287,8 +295,8 @@ export function accountPage(c, bad, status) {
   <section aria-labelledby="t-discord"><h2 id="t-discord">Discord</h2>
     ${c.user.discord_id ? html`<p>Linked to Discord user ID ${c.user.discord_id}.</p>${post('/account/discord/unlink', '', 'Unlink')}`
       : c.config.discord ? html`<p>Not linked. We only save your Discord user ID.</p>${post('/account/discord', '', 'Link Discord')}`
-        : html`<p>Not linked. Linking isn't set up on this server yet.</p>`}</section>
-  <section aria-labelledby="t-cloud"><h2 id="t-cloud">Coldcase Cloud</h2><p>Not open yet. There is nothing to buy.</p></section>
+        : html`<p>Not linked. You can't link Discord right now.</p>`}</section>
+  <section aria-labelledby="t-cloud"><h2 id="t-cloud">Coldcase Cloud</h2><p>Not open yet, and there is nothing to buy. <a href="/cloud.html">See what it will be</a></p></section>
   <section aria-labelledby="t-sessions" class="full"><h2 id="t-sessions">Where you're logged in</h2>
     <ul class="rows">${sessions.map((s) => html`<li><span>${s.browser}${s.id === c.session.id && html` <b>This device</b>`}<small>Since ${date(s.created)}, last seen ${date(s.seen)} UTC</small></span>
       ${s.id !== c.session.id && small(c, '/account/sessions/remove', s.browser, 'Log out', s.id)}</li>`)}</ul>
@@ -318,8 +326,7 @@ export { emailCodePage }
 export function changeEmail(c) {
   const email = readEmail(c.form.get('email'))
   if (!email) return accountPage(c, "That doesn't look like an email address.")
-  if (!mayHaveAccount(c.config, email)) return accountPage(c, 'Accounts are not open yet, so the new address has to be on the list of admins too.')
-  if (!c.allowAddress('mail', 10, 3600) || !allow(c.db, limitKeys(c, email)[MAIL], 5, 3600)) return accountPage(c, SLOW_DOWN, 429)
+  if (!mayMail(c, email)) return accountPage(c, SLOW_DOWN, 429)
   const code = emailCode()
   const free = !userByEmail(c, email)
   startFlow(c, 'email', free ? { user: c.user, email, code } : { user: c.user })

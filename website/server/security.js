@@ -14,6 +14,7 @@ const COST = { N: 2 ** 16, r: 8, p: 2 }
 const waiting = []
 let running = 0
 async function derive(password, salt, { N, r, p }) {
+  if (waiting.length >= 60) throw new Error('Too many passwords to check at once.')
   if (running >= 2) await new Promise((go) => waiting.push(go))
   running++
   try {

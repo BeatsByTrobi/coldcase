@@ -13,18 +13,18 @@ test('two-factor: a second step, codes that work once, and recovery codes', asyn
   const login = async (code) => {
     const browser = site.visitor()
     assert.equal((await browser.post('/login', { email: ADMIN, password: PASSWORD })).location, '/login/code')
-    assert.equal((await browser.get('/admin')).location, '/login', 'the password alone is not enough')
+    assert.equal((await browser.get('/admin')).location, '/login?next=%2Fadmin', 'the password alone is not enough')
     return (await browser.post('/login/code', { code })).location
   }
   const code = totp(secret, step())
-  assert.equal(await login(code), '/admin')
+  assert.equal(await login(code), '/cloud.html')
   assert.equal(await login(code), undefined, 'the same code again')
   assert.equal(await login(totp(secret, step() - 5)), undefined, 'an old code')
-  assert.equal(await login(codes[0].toUpperCase()), '/admin')
+  assert.equal(await login(codes[0].toUpperCase()), '/cloud.html')
   assert.equal(await login(codes[0]), undefined, 'a used recovery code')
   assert.match((await me.get('/account')).text, /9 recovery codes left/)
   assert.equal((await me.post('/account/2fa/off')).location, '/account?done=twofactor')
-  assert.equal((await site.visitor().post('/login', { email: ADMIN, password: PASSWORD })).location, '/admin')
+  assert.equal((await site.visitor().post('/login', { email: ADMIN, password: PASSWORD })).location, '/cloud.html')
 })
 
 test('the second step stops after five wrong codes', async (t) => {
@@ -51,8 +51,11 @@ test('passkeys: add, log in, confirm and remove', async (t) => {
   assert.deepEqual(ask.allowCredentials ?? [], [])
   const answer = device.get(ask)
   const flow = other.cookies.get('flow')
-  assert.equal((await other.json('/login/passkey', answer)).data.next, '/admin')
+  assert.equal((await other.json('/login/passkey', answer)).data.next, '/cloud.html')
   assert.equal((await other.get('/admin')).status, 200)
+  const admin = site.visitor()
+  const { data: third } = await admin.json('/login/passkey/options')
+  assert.equal((await admin.json('/login/passkey?next=%2Fadmin', device.get(third))).data.next, '/admin')
   const thief = site.visitor()
   thief.cookies.set('flow', flow)
   assert.equal((await thief.json('/login/passkey', answer)).status, 400, 'replayed')
@@ -81,5 +84,5 @@ test('passkeys from another website, without a PIN or with a wrong signature are
   const stranger = site.visitor()
   const { data: ask } = await stranger.json('/login/passkey/options')
   assert.equal((await stranger.json('/login/passkey', { ...fake.get(ask), id, rawId: id })).status, 400)
-  assert.equal((await stranger.get('/admin')).location, '/login')
+  assert.equal((await stranger.get('/admin')).location, '/login?next=%2Fadmin')
 })

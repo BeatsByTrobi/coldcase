@@ -32,14 +32,25 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="wrap top">
   <a class="brand" href="./"><img src="icon.svg" width="28" height="28" alt="">Coldcase</a>
-  <nav aria-label="Main">
-    <a href="#how">How it works</a>
-    <a href="#dashboard">Dashboard</a>
-    <a href="#cloud">Cloud</a>
-    <a href="wiki.html">Wiki</a>
-    <a href="https://github.com/BeatsByTrobi/coldcase">GitHub</a>
-    <a class="button small" href="#install">Install</a>
-  </nav>
+  <!--nav--><nav aria-label="Main">
+    <a href="cloud.html">Cloud</a>
+    <a class="far" href="#how">How it works</a>
+    <a class="far" href="wiki.html">Wiki</a>
+    <a class="far" href="https://github.com/BeatsByTrobi/coldcase">GitHub</a>
+    <a class="far" href="#install">Install</a>
+    <a class="far" href="https://coldcase.lol/login">Log in</a>
+    <a class="button main small far" href="https://coldcase.lol/register">Sign up</a>
+    <button class="near" popovertarget="menu">Menu</button>
+    <div class="menu" id="menu" popover>
+      <a href="cloud.html">Cloud</a>
+      <a href="#how">How it works</a>
+      <a href="wiki.html">Wiki</a>
+      <a href="https://github.com/BeatsByTrobi/coldcase">GitHub</a>
+      <a href="#install">Install</a>
+      <a href="https://coldcase.lol/login">Log in</a>
+      <a href="https://coldcase.lol/register">Sign up</a>
+    </div>
+  </nav><!--/nav-->
 </header>
 
 <main id="main">
@@ -116,7 +127,7 @@
 <section class="wrap" id="cloud">
   <h2>Host the dashboard yourself, or let us do it</h2>
   <p>Coldcase Cloud will be the same dashboard, running on our hardware. You still scan and solve cases with the command on your own computer.</p>
-  <p class="closed"><strong>Accounts are not open yet.</strong> You don't need one to play.</p>
+  <p class="closed">Cloud isn't open yet, but you can <a href="https://coldcase.lol/register">make your account</a> already. You don't need one to play.</p>
   <div class="hosting">
     <div>
       <h3>On your own machine</h3>
@@ -136,8 +147,7 @@
         <li>Your case files, which include code from your fixes, are stored on our hardware</li>
         <li>Your team opens it in the browser, with nothing to set up on a server</li>
       </ul>
-      <a class="button main" href="https://github.com/BeatsByTrobi/coldcase/issues/new?title=Interested%20in%20Coldcase%20Cloud">Tell us you're interested</a>
-      <p class="fine">Opens a public GitHub issue, so leave out private details</p>
+      <a class="button main" href="cloud.html">See Coldcase Cloud</a>
     </div>
   </div>
 </section>
@@ -173,11 +183,12 @@
     <a href="wiki.html">Wiki</a>
     <a href="https://github.com/BeatsByTrobi/coldcase/releases">Releases</a>
     <a href="https://github.com/BeatsByTrobi/coldcase/issues">Report a problem</a>
+    <a href="cloud.html">Cloud</a>
     <a href="terms.html">Terms</a>
     <a href="privacy.html">Privacy</a>
     <a href="cookies.html">Cookies</a>
     <a href="contact.html">Contact</a>
-    <a href="https://coldcase.lol/login">Log in</a>
+    <!--login--><a href="https://coldcase.lol/login">Log in</a><!--/login-->
   </nav>
 </footer>
 </body>

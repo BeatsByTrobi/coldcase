@@ -2,8 +2,6 @@
 .desk{min-height:60vh;padding-top:32px}
 .desk h1,.app h1{font-size:40px;line-height:48px}
 .narrow{max-width:520px;margin:32px auto 0}
-.keep{flex-wrap:wrap}
-.top .keep a:not(.button){display:inline}
 [hidden]{display:none!important}
 .sheet h1{font-size:28px;line-height:36px;letter-spacing:-.01em}
 .narrow .sheet{position:relative}
@@ -13,7 +11,7 @@
 .sheet :focus-visible{outline-color:var(--ink)}
 .stamp{display:table;margin:0 0 20px;padding:6px 12px 2px;border:3px solid #a3301f;border-radius:8px;color:#a3301f;font:700 18px/24px var(--type);transform:rotate(-3deg)}
 form{margin-top:20px}
-.top form{display:flex;margin:0}
+.menu form{margin:0}
 label{display:block;margin-top:16px;font-size:15px;font-weight:500}
 input:not([type=hidden]){width:100%;height:48px;margin-top:4px;padding:0 12px;border:1px solid rgba(237,237,237,.4);border-radius:8px;background:var(--deep);color:var(--text);font:inherit}
 .sheet input:not([type=hidden]){border-color:rgba(35,30,22,.55);background:#fffaf0;color:var(--ink)}
@@ -25,14 +23,10 @@ form>.button,.sheet>.button,section>.button{margin-top:20px}
 .button.danger{background:#a3301f;color:#fff;border-color:transparent}
 .button.danger:hover{background:#8a2819}
 .link{padding:0;border:0;background:none;color:var(--dim);font-size:15px;text-decoration:underline;text-underline-offset:4px}
-.top .link{text-decoration:none}
 .link:hover{color:var(--text)}
 .fine{font-size:14px!important;line-height:22px}
 .cards .fine{margin-top:8px;color:var(--dim)}
 .app .fine,.desk>.fine{margin-top:16px;color:var(--dim)}
-.team{margin-top:20px}
-.team summary{height:auto;color:var(--ink);text-decoration:underline;text-underline-offset:4px}
-.team[open] summary{display:inline-flex}
 .notice{margin-top:20px;padding:12px 16px;border-radius:8px;border:1px solid var(--line);background:var(--raised);color:var(--text)!important}
 .notice ul{margin-top:4px;padding-left:20px;color:var(--dim)}
 .sheet .notice{border-color:rgba(35,30,22,.3);background:none;color:var(--ink)!important}
@@ -105,9 +99,7 @@ thead th{padding-top:0;color:var(--dim);font-size:14px}
 .app summary:focus-visible{outline-color:var(--accent)}
 .app details[open] summary{display:inline-flex}
 @media(max-width:860px){.cards,.lists,.tiles{grid-template-columns:minmax(0,1fr)}.tiles{gap:12px}}
-@media(max-width:600px){.top nav.keep a:not(.button){display:inline}
-.top .keep{gap:16px}
-.desk h1,.app h1{font-size:32px;line-height:40px}
+@media(max-width:600px){.desk h1,.app h1{font-size:32px;line-height:40px}
 .sheet h1{font-size:24px;line-height:32px}
 .cards section,.lists section,.panel{padding:20px 16px}
 .chart{min-width:640px}

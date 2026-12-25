@@ -6,3 +6,7 @@ const near = new IntersectionObserver(([entry]) => {
   video.preload = 'auto'
 }, { rootMargin: '600px' })
 addEventListener('load', () => near.observe(video))
+
+// Some links in the menu go to a place on this same page, so the menu has to get out of the way.
+const menu = document.getElementById('menu')
+menu.addEventListener('click', (event) => { if (event.target.closest('a')) menu.hidePopover?.() })

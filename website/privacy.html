@@ -27,12 +27,25 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="wrap top">
   <a class="brand" href="./"><img src="icon.svg" width="28" height="28" alt="">Coldcase</a>
-  <nav aria-label="Main">
-    <a href="./#how">How it works</a>
-    <a href="wiki.html">Wiki</a>
-    <a href="https://github.com/BeatsByTrobi/coldcase">GitHub</a>
-    <a class="button small" href="./#install">Install</a>
-  </nav>
+  <!--nav--><nav aria-label="Main">
+    <a href="cloud.html">Cloud</a>
+    <a class="far" href="./#how">How it works</a>
+    <a class="far" href="wiki.html">Wiki</a>
+    <a class="far" href="https://github.com/BeatsByTrobi/coldcase">GitHub</a>
+    <a class="far" href="./#install">Install</a>
+    <a class="far" href="https://coldcase.lol/login">Log in</a>
+    <a class="button main small far" href="https://coldcase.lol/register">Sign up</a>
+    <button class="near" popovertarget="menu">Menu</button>
+    <div class="menu" id="menu" popover>
+      <a href="cloud.html">Cloud</a>
+      <a href="./#how">How it works</a>
+      <a href="wiki.html">Wiki</a>
+      <a href="https://github.com/BeatsByTrobi/coldcase">GitHub</a>
+      <a href="./#install">Install</a>
+      <a href="https://coldcase.lol/login">Log in</a>
+      <a href="https://coldcase.lol/register">Sign up</a>
+    </div>
+  </nav><!--/nav-->
 </header>
 
 <div class="wrap wiki legal">
@@ -43,7 +56,7 @@
     <span class="stamp">NO TRACKING</span>
     <h1>Privacy Policy</h1>
     <p>What we know about you, why, and how to make us forget it. We'd rather not know much.</p>
-    <p class="date">Last updated on 24 December 2026</p>
+    <p class="date">Last updated on 25 December 2026</p>
   </div></div>
 </div>
 <section id="short">
@@ -71,12 +84,12 @@
 </ul>
 <p>Your IP address is needed to send you the page. In that moment our server also uses it to look up the country, in a list on the server itself, and to see if you were already counted today. For that, it scrambles your address and browser with a random key. The key and the scrambled value stay in memory only, and are thrown away at the end of the day (UTC) or when the server restarts. After that, nobody can tell whether two visits were yours. The totals can't be traced back to you.</p>
 <p>Does your browser send Do Not Track or Global Privacy Control? Then we don't count you at all.</p>
-<p>To stop attacks, we also count how often an address does something, such as trying to log in. That is scrambled the same way, and stays in memory too.</p>
+<p>To stop attacks, we also count how often an address does something, such as trying to log in. That is scrambled the same way, and stays in memory too. For email addresses that someone types in to register, log in or reset a password, we keep a scrambled count, and delete it within a day.</p>
 <p>The software that receives the connection for our server handles your IP address as well. We don't use it for statistics.</p>
 </section>
 <section id="account">
 <h2>When you have an account</h2>
-<p>Accounts are not open yet, so this is only about the people who run Coldcase for now.</p>
+<p>You only have one if you sign up. We keep what an account needs, and nothing about what you do with the app:</p>
 <table class="wide">
 <thead><tr><th scope="col">What</th><th scope="col">Why, and our legal reason</th></tr></thead>
 <tbody>
@@ -84,7 +97,7 @@
 <tr><th scope="row">Password</th><td>To log in. We only keep a scrambled version that can't be turned back. Needed for our agreement with you.</td></tr>
 <tr><th scope="row">Passkeys and two-factor</th><td>To log in more safely, if you turn them on. Your fingerprint or face never leaves your device. Needed for our agreement with you.</td></tr>
 <tr><th scope="row">Where you're logged in</th><td>The browser, system and times, so you can see and log out your devices. Our legitimate interest in keeping accounts safe.</td></tr>
-<tr><th scope="row">Activity</th><td>Important actions and when they happened, such as a new password. Our legitimate interest in keeping accounts safe.</td></tr>
+<tr><th scope="row">Activity</th><td>Important actions and when they happened, such as a login or a new password. The people who run Coldcase can see these with your email address. Our legitimate interest in keeping accounts safe.</td></tr>
 <tr><th scope="row">Discord user ID</th><td>Only if you link Discord, with your consent. Unlink it to take that back.</td></tr>
 </tbody>
 </table>
@@ -97,7 +110,7 @@
 <tr><th scope="row">Your account</th><td>Until you delete it</td></tr>
 <tr><th scope="row">A login</th><td>30 days, or 14 days without a visit</td></tr>
 <tr><th scope="row">Activity</th><td>One year</td></tr>
-<tr><th scope="row">Email codes and other half-finished steps</th><td>They work for 15 minutes and are deleted within a day</td></tr>
+<tr><th scope="row">Email codes and other half-finished steps</th><td>They work for 15 minutes and are deleted within a day. So if you start to sign up and don't finish, nothing stays</td></tr>
 <tr><th scope="row">Totals per hour</th><td>30 days</td></tr>
 <tr><th scope="row">Totals per day</th><td>About two years. They are not about a person</td></tr>
 <tr><th scope="row">Backups</th><td>7 days on the server. A copy somewhere else is kept for at most 30 days</td></tr>
@@ -141,11 +154,12 @@
   <p>Coldcase is free and open source, under the MIT License</p>
   <nav aria-label="Footer">
     <a href="./">Home</a>
+    <a href="cloud.html">Cloud</a>
     <a href="terms.html">Terms</a>
     <a href="privacy.html">Privacy</a>
     <a href="cookies.html">Cookies</a>
     <a href="contact.html">Contact</a>
-    <a href="https://coldcase.lol/login">Log in</a>
+    <!--login--><a href="https://coldcase.lol/login">Log in</a><!--/login-->
   </nav>
 </footer>
 </body>

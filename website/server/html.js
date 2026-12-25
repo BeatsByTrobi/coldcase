@@ -14,22 +14,41 @@ const show = (value) => {
 }
 export const html = (parts, ...values) => raw(parts.reduce((all, part, n) => all + show(values[n - 1]) + part))
 
+// The menu of every page. The public pages hold a copy for people without an account, for GitHub Pages; the server
+// always puts this one in its place. On a narrow screen everything except Cloud moves into the menu.
+export function menu({ user, admin, csrf, here } = {}) {
+  const link = ([href, name], kind) => html`<a${kind && html` class="${kind}"`} href="${href}"${href === here && raw(' aria-current="page"')}>${name}</a>`
+  const cloud = ['/cloud.html', 'Cloud']
+  const about = [['/#how', 'How it works'], ['/wiki.html', 'Wiki'], ['https://github.com/BeatsByTrobi/coldcase', 'GitHub'], ['/#install', 'Install']]
+  const settings = ['/account', 'Account settings']
+  const logout = html`<form method="post" action="/logout"><input type="hidden" name="csrf" value="${csrf}"><button>Log out</button></form>`
+  const own = user ? [...(admin ? [['/admin', 'Admin']] : []), settings] : [['/login', 'Log in'], ['/register', 'Sign up']]
+  return html`<nav aria-label="Main">
+    ${link(cloud)}${about.map((l) => link(l, 'far'))}
+    ${user ? html`${admin && link(own[0], 'far')}<button class="far" popovertarget="account-menu">Account</button>
+    <div class="menu" id="account-menu" popover>${link(settings)}${logout}</div>` : html`${link(own[0], 'far')}${link(own[1], 'button main small far')}`}
+    <button class="near" popovertarget="menu">Menu</button>
+    <div class="menu" id="menu" popover>${[cloud, ...about, ...own].map((l) => link(l))}${user && logout}</div>
+  </nav>`
+}
+export const loginLink = (user) => (user ? html`<a href="/account">Account</a>` : html`<a href="/login">Log in</a>`)
+
 const foot = (user) => html`<footer class="wrap">
   <p>Coldcase is free and open source, under the MIT License</p>
   <nav aria-label="Footer">
     <a href="/">Home</a>
     <a href="/wiki.html">Wiki</a>
+    <a href="/cloud.html">Cloud</a>
     <a href="/terms.html">Terms</a>
     <a href="/privacy.html">Privacy</a>
     <a href="/cookies.html">Cookies</a>
     <a href="/contact.html">Contact</a>
-    ${user ? html`<a href="/account">Account</a>` : html`<a href="/login">Log in</a>`}
+    ${loginLink(user)}
   </nav>
 </footer>`
 
 // Every page made here is private or about logging in, so search engines are told to skip it.
-export function page({ title, body, user, here, csrf, script, wide }) {
-  const link = (href, name) => html`<a href="${href}"${here === href ? raw(' aria-current="page"') : ''}>${name}</a>`
+export function page({ title, body, user, admin, here, csrf, script, wide }) {
   return `<!doctype html>\n${html`<html lang="en">
 <head>
 <meta charset="utf-8">
@@ -47,11 +66,7 @@ ${script && html`<script src="${script}" defer></script>`}
 <a class="skip" href="#main">Skip to content</a>
 <header class="wrap top">
   <a class="brand" href="/"><img src="/icon.svg" width="28" height="28" alt="">Coldcase</a>
-  <nav aria-label="Main" class="keep">
-    ${user ? html`${link('/admin', 'Statistics')}${link('/account', 'Account')}
-    <form method="post" action="/logout"><input type="hidden" name="csrf" value="${csrf}"><button class="link">Log out</button></form>`
-      : html`${link('/wiki.html', 'Wiki')}<a href="https://github.com/BeatsByTrobi/coldcase">GitHub</a>`}
-  </nav>
+  ${menu({ user, admin, csrf, here })}
 </header>
 <main id="main" class="${wide ? 'wrap app' : 'wrap desk'}">
 ${body}
