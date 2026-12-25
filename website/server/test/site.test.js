@@ -157,7 +157,7 @@ test('every public page is there, with its own title, description, canonical and
     for (const tag of ['og:title', 'og:description', 'og:image', 'twitter:card']) assert.ok(text.includes(`"${tag}"`), `${name} ${tag}`)
     assert.equal(text.match(/<h1/g).length, 1, `${name} h1`)
     for (const link of ['terms', 'privacy', 'cookies', 'contact']) assert.ok(text.match(/<footer[\s\S]+/)[0].includes(`${link}.html`), `${name} ${link}`)
-    for (const [, url] of text.matchAll(/(?:href|src)="(?!https?:|mailto:|#|data:)([^"#]+)/g)) assert.ok(url.startsWith('/') ? (await site.visitor().get(url)).status === 200 : existsSync(join(ROOT, url)), `${name} links to ${url}`)
+    for (const [, url] of text.matchAll(/(?:href|src)="(?!https?:|mailto:|#|data:)([^"#?]+)/g)) assert.ok(url.startsWith('/') ? (await site.visitor().get(url)).status === 200 : existsSync(join(ROOT, url)), `${name} links to ${url}`)
   }
   assert.equal(titles.size, PAGES.length)
 })
@@ -342,6 +342,27 @@ test('Cloud says plainly that it is not open, and accounts are never called clos
   for (const path of [...PAGES.map((name) => `/${name}`), '/login', '/register', '/account']) {
     for (const who of [site.visitor(), me]) assert.doesNotMatch(words((await who.get(path)).text), /accounts are not open|accounts are closed|only the people who run Coldcase can have/i, path)
   }
+})
+
+test('every stylesheet and script has its version in its address', async (t) => {
+  const site = await start(t)
+  const [stranger, me] = [site.visitor(), await registered(site, NORMAL)]
+  for (const who of [stranger, me]) {
+    for (const path of [...PAGES.map((name) => `/${name}`), '/login', '/register', '/nothing-here', '/account']) {
+      const { text, headers } = await who.get(path)
+      if (!text) continue
+      assert.match(headers['cache-control'], /no-cache|no-store/, path)
+      const used = [...text.matchAll(/<(?:link rel="stylesheet" href|script src)="([^"]+)"/g)].map((m) => new URL(m[1], 'http://x/'))
+      assert.ok(used.length > 0, path)
+      for (const url of used) {
+        const file = await stranger.get(url.pathname + url.search)
+        assert.equal(file.status, 200, url.href)
+        assert.match(file.headers['cache-control'], /immutable/, `${path}: ${url}`)
+      }
+    }
+  }
+  // Without the right version nobody may keep it, for example during a deploy.
+  for (const path of ['/style.css', '/style.css?v=old', '/assets/app.css']) assert.equal((await stranger.get(path)).headers['cache-control'], 'no-cache', path)
 })
 
 test('nothing can be bought', async (t) => {

@@ -15,6 +15,9 @@ describe what the server does, so change them together with it, and the date at 
 page also goes in `sitemap.xml`. The menu at the top of each page is a copy for GitHub Pages. The one
 people see comes from `menu()` in `server/html.js`, and a test compares the two.
 
+The server puts a version in the address of each stylesheet and script, so browsers never show a new page
+with an old one. Link to them by their plain name.
+
 It lives at <https://coldcase.lol>, on our own server, which deploys this folder from `main`.
 
 `.github/workflows/website.yml` also puts a copy of the public pages on GitHub Pages after every change on `main`. Its

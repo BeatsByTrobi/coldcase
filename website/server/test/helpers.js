@@ -15,13 +15,13 @@ export const ADMIN = 'admin@example.com'
 export const NORMAL = 'visitor@example.com'
 const FIREFOX = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0'
 
-const freePort = () => new Promise((done) => {
+export const freePort = () => new Promise((done) => {
   const server = createServer().listen(0, () => { const { port } = server.address(); server.close(() => done(port)) })
 })
 
 export async function start(t, { env = {}, ...options } = {}) {
   const folder = mkdtempSync(join(tmpdir(), 'coldcase-'))
-  const port = await freePort()
+  const port = env.PORT ? Number(env.PORT) : await freePort()
   const base = `http://localhost:${port}`
   const config = readConfig({ BASE_URL: base, PORT: String(port), DATA_DIR: folder, APP_SECRET: 'only-for-tests-'.repeat(3),
     ADMIN_EMAILS: ADMIN, RESEND_API_KEY: 'pretend', ...env })

@@ -38,17 +38,28 @@ export function personal(text, { user, admin, csrf, here } = {}) {
   return text
 }
 
-// Only files straight in the folder with a type from the list. The server's own code is never one of them.
-export function loadFiles(folder, prefix, config) {
+// Puts a piece of the content of every stylesheet and script in its address: style.css?v=Ab12Cd34. When one changes, so
+// does its address. Otherwise a browser would show a new page with the old stylesheet it still had.
+export const withVersions = (text, files, from = '/') => text.replace(/(href|src)="([^"?:]+\.(?:css|js))"/g, (all, name, path) => {
+  const file = files.get(new URL(path, `http://x${from}`).pathname)
+  return file ? `${name}="${path}?v=${file.version}"` : all
+})
+
+// Only files straight in these folders with a type from the list. The server's own code is never one of them.
+export function loadFiles(folders, config) {
   const files = new Map()
-  for (const { name } of readdirSync(folder, { withFileTypes: true }).filter((entry) => entry.isFile())) {
-    const type = TYPES[extname(name)]
-    if (!type) continue
-    let body = readFileSync(join(folder, name))
-    const text = name.endsWith('.html') ? fill(body.toString(), config) : undefined
-    if (text) body = Buffer.from(personal(text, { here: prefix + name }))
+  const all = folders.flatMap(([folder, prefix]) => readdirSync(folder, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && TYPES[extname(entry.name)]).map(({ name }) => [prefix + name, join(folder, name)]))
+  const isPage = ([path]) => path.endsWith('.html')
+  // Pages come last, because they need the versions of the others.
+  for (const [path, source] of [...all.filter((f) => !isPage(f)), ...all.filter(isPage)]) {
+    const type = TYPES[extname(path)]
+    let body = readFileSync(source)
+    const text = isPage([path]) ? withVersions(fill(body.toString(), config), files, path) : undefined
+    if (text) body = Buffer.from(personal(text, { here: path }))
     const small = /text|xml|javascript/.test(type) && { br: brotliCompressSync(body, { params: { [constants.BROTLI_PARAM_QUALITY]: 9 } }), gzip: gzipSync(body) }
-    files.set(prefix + name, { type, body, small, text, page: Boolean(text), etag: `"${createHash('sha256').update(body).digest('base64url').slice(0, 22)}"` })
+    const hash = createHash('sha256').update(body).digest('base64url')
+    files.set(path, { type, body, small, text, page: Boolean(text), etag: `"${hash.slice(0, 22)}"`, version: hash.slice(0, 8) })
   }
   return files
 }
@@ -61,8 +72,10 @@ export function sendPersonal(req, res, file, who) {
     .end(req.method === 'HEAD' ? undefined : zip ? gzipSync(text) : text)
 }
 
-export function sendFile(req, res, file) {
-  const headers = { 'content-type': file.type, 'cache-control': file.page ? 'no-cache' : 'public, max-age=3600', vary: 'accept-encoding' }
+export function sendFile(req, res, file, version) {
+  // With the right version a file never changes. Without it, a browser has to ask each time if its copy is still good.
+  const keep = version === file.version ? 'public, max-age=31536000, immutable' : /html|css|javascript/.test(file.type) ? 'no-cache' : 'public, max-age=3600'
+  const headers = { 'content-type': file.type, 'cache-control': keep, vary: 'accept-encoding' }
   const accepts = req.headers['accept-encoding'] ?? ''
   const coding = file.small && (/\bbr\b/.test(accepts) ? 'br' : /\bgzip\b/.test(accepts) ? 'gzip' : undefined)
   const etag = coding ? file.etag.replace(/"$/, `-${coding}"`) : file.etag

@@ -6,7 +6,7 @@ import * as accounts from './accounts.js'
 import { adminPage, logPage } from './admin.js'
 import { createBilling } from './billing.js'
 import * as discord from './discord.js'
-import { loadFiles, outsideLinks, sendFile, sendPersonal } from './files.js'
+import { loadFiles, outsideLinks, sendFile, sendPersonal, withVersions } from './files.js'
 import { folder, html, page } from './html.js'
 import { createMailer } from './mail.js'
 import * as passkeys from './passkeys.js'
@@ -46,8 +46,7 @@ const POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src
   "connect-src 'self'; form-action 'self' https://discord.com; base-uri 'none'; frame-ancestors 'none'"
 
 export function createApp({ config, db, countryOf, provider, fetch = globalThis.fetch, mail = createMailer(config, fetch) }) {
-  const files = new Map([...loadFiles(fileURLToPath(new URL('..', import.meta.url)), '/', config),
-    ...loadFiles(fileURLToPath(new URL('assets', import.meta.url)), '/assets/', config)])
+  const files = loadFiles([[fileURLToPath(new URL('..', import.meta.url)), '/'], [fileURLToPath(new URL('assets', import.meta.url)), '/assets/']], config)
   const stats = new Stats(db, { countryOf, host: config.hostname, links: outsideLinks(files, config.base) })
   const limits = new AddressLimits()
   const billing = createBilling(db, provider)
@@ -95,7 +94,7 @@ export function createApp({ config, db, countryOf, provider, fetch = globalThis.
       if (file.page && req.method === 'GET' && headers['sec-purpose'] === undefined && limits.allow(ip, 'views', 300, 3600)) stats.view(path === '/' ? 'Home' : path.slice(1), headers, ip)
       const who = file.page && whoIs(readCookies(req))
       if (who) return sendPersonal(req, res, file, { ...who, here: path })
-      return sendFile(req, res, file)
+      return sendFile(req, res, file, url.searchParams.get('v'))
     }
 
     res.setHeader('cache-control', 'no-store')
@@ -113,8 +112,8 @@ export function createApp({ config, db, countryOf, provider, fetch = globalThis.
     c.setCookie = (name, value, age) => cookies.push(`${cookieName(name)}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${config.https ? '; Secure' : ''}`)
     c.redirect = (location) => ({ status: 303, location })
     c.json = (data, status = 200) => ({ status, type: 'application/json', body: JSON.stringify(data) })
-    c.publicPage = (parts, status = 200) => ({ status, body: page(parts) })
-    c.page = (parts, status = 200) => ({ status, body: page({ ...parts, user: c.user, admin: c.admin, csrf: c.csrf, here: url.pathname }) })
+    c.publicPage = (parts, status = 200) => ({ status, body: withVersions(page(parts), files) })
+    c.page = (parts, status = 200) => ({ status, body: withVersions(page({ ...parts, user: c.user, admin: c.admin, csrf: c.csrf, here: url.pathname }), files) })
     c.allowAddress = (what, max, seconds) => limits.allow(ip, what, max, seconds)
     const message = (title, text, status) => c.page({ title, body: html`<div class="narrow">${folder('Coldcase', html`<h1>${title}</h1><p>${text}</p><a class="button main" href="/">Go to the home page</a>`)}</div>` }, status)
 

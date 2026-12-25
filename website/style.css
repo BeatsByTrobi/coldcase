@@ -93,9 +93,10 @@ border-radius:8px;font-size:15px;line-height:24px;user-select:all}
 footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;
 margin-top:128px!important;padding-top:32px;padding-bottom:48px;color:var(--dim);font-size:15px}
 footer nav{flex-wrap:wrap;gap:8px 24px}
-@media(max-width:960px){nav .far{display:none}
-nav .near{display:block}
-.hero,.split{grid-template-columns:minmax(0,1fr);gap:48px}
+/* The full menu needs 820px. Below that everything except Cloud goes into the menu. */
+@media(max-width:840px){nav .far{display:none}
+nav .near{display:block}}
+@media(max-width:960px){.hero,.split{grid-template-columns:minmax(0,1fr);gap:48px}
 .hero{min-height:0}
 .steps{grid-template-columns:repeat(2,minmax(0,1fr))}
 .steps.three{grid-template-columns:minmax(0,1fr)}
