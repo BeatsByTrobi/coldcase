@@ -93,7 +93,7 @@ export function createApp({ config, db, countryOf, provider, fetch = globalThis.
       if (req.method !== 'GET' && req.method !== 'HEAD') return void res.writeHead(405, { allow: 'GET, HEAD' }).end()
       if (file.page && req.method === 'GET' && headers['sec-purpose'] === undefined && limits.allow(ip, 'views', 300, 3600)) stats.view(path === '/' ? 'Home' : path.slice(1), headers, ip)
       const who = file.page && whoIs(readCookies(req))
-      if (who) return sendPersonal(req, res, file, { ...who, here: path })
+      if (who) return sendPersonal(req, res, file, { ...who, here: path, open: config.open })
       return sendFile(req, res, file, url.searchParams.get('v'))
     }
 
@@ -112,8 +112,8 @@ export function createApp({ config, db, countryOf, provider, fetch = globalThis.
     c.setCookie = (name, value, age) => cookies.push(`${cookieName(name)}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${config.https ? '; Secure' : ''}`)
     c.redirect = (location) => ({ status: 303, location })
     c.json = (data, status = 200) => ({ status, type: 'application/json', body: JSON.stringify(data) })
-    c.publicPage = (parts, status = 200) => ({ status, body: withVersions(page(parts), files) })
-    c.page = (parts, status = 200) => ({ status, body: withVersions(page({ ...parts, user: c.user, admin: c.admin, csrf: c.csrf, here: url.pathname }), files) })
+    c.publicPage = (parts, status = 200) => ({ status, body: withVersions(page({ ...parts, open: config.open }), files) })
+    c.page = (parts, status = 200) => ({ status, body: withVersions(page({ ...parts, user: c.user, admin: c.admin, csrf: c.csrf, here: url.pathname, open: config.open }), files) })
     c.allowAddress = (what, max, seconds) => limits.allow(ip, what, max, seconds)
     const message = (title, text, status) => c.page({ title, body: html`<div class="narrow">${folder('Coldcase', html`<h1>${title}</h1><p>${text}</p><a class="button main" href="/">Go to the home page</a>`)}</div>` }, status)
 
@@ -126,9 +126,13 @@ export function createApp({ config, db, countryOf, provider, fetch = globalThis.
     const route = ROUTES[`${req.method} ${url.pathname}`]
     const isClick = req.method === 'POST' && url.pathname === '/api/click'
     if (!route && !isClick) return message('This file is missing', "We looked in every drawer, but there's nothing at this address.", 404)
-    // Which setting is missing is in the log, from when the server started.
-    if (!isClick && (!keys || (!config.resend && /^\/(register|reset)$/.test(url.pathname)))) {
-      return message("This doesn't work right now", "Something is wrong on our side. Please try again later. You don't need an account to play on your own computer.", 503)
+    // Accounts open by themselves once the settings are there. The log says which ones are missing. If only the mail
+    // doesn't work, people who already have an account can still log in.
+    if (!isClick && (!keys || (!config.open && /^\/(register|verify|reset)/.test(url.pathname)))) {
+      return c.page({ title: 'Accounts are not open yet', body: html`<div class="narrow">${folder('Accounts', html`<h1>Accounts are not open yet</h1>
+  <p>You don't need one to play. Coldcase is free and runs on your own computer.</p>
+  <a class="button main" href="/#install">Install Coldcase</a>
+  <p class="fine">Here for the hosted dashboard? <a href="/cloud.html">See Coldcase Cloud</a></p>`, 'NOT OPEN YET')}</div>` }, req.method === 'GET' ? 200 : 503)
     }
 
     const wantsJson = /json/.test(req.headers['content-type'] ?? '')

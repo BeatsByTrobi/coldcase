@@ -48,8 +48,11 @@ To make `APP_SECRET`, run this on the server:
 openssl rand -base64 48
 ```
 
-Without `APP_SECRET` or `RESEND_API_KEY` the public pages still work, but visitors who want to sign up see
-that it doesn't work right now. The log then starts with a line with `ERROR` that names the setting, never a
+Accounts open by themselves after a restart with `APP_SECRET`, `RESEND_API_KEY` and `MAIL_FROM` all filled in.
+Until then every page says that accounts are not open yet, and nothing links to signing up. The website can't
+see if Resend has verified the domain, so fill in `RESEND_API_KEY` only after that.
+
+While one is missing, the log starts with a line with `ERROR` that names the setting, never a
 value. The admin page lists what else is missing.
 
 ## First time
@@ -67,7 +70,7 @@ also where they are still logged in.
 ## Resend and Discord
 
 - Resend: add `coldcase.lol` as a domain, put the DNS records it shows at your DNS provider, and wait
-  until it says verified. Before that, Resend refuses the emails and nobody can sign up.
+  until it says verified. Before that, Resend refuses the emails, so leave `RESEND_API_KEY` empty.
   Everyone who signs up costs at least one email, so check the limit of your plan. The website itself sends
   at most 300 codes an hour. Turn off open and click tracking for the domain
 - Discord: on the OAuth2 page of the application, add the redirect

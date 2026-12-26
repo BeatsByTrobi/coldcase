@@ -19,7 +19,7 @@ try {
   process.exit(1)
 }
 for (const words of missing(config)) {
-  if (broken(config).includes(words)) console.error(`ERROR: ${words}. Visitors see that accounts don't work for now.`)
+  if (broken(config).includes(words)) console.error(`ERROR: ${words}. The website says that accounts are not open yet.`)
   else console.log(`Note: ${words}.`)
 }
 

@@ -92,18 +92,39 @@ test('deleting the account removes everything about the person', async (t) => {
   assert.ok(files.includes('An account was deleted'))
 })
 
-test('a missing setting gives a friendly error, and the public pages still work', async (t) => {
-  for (const [name, broken] of [['APP_SECRET', ['/login', '/register', '/reset']], ['RESEND_API_KEY', ['/register', '/reset']]]) {
+test('without one of the settings, sign-up is closed and says so', async (t) => {
+  for (const name of ['APP_SECRET', 'RESEND_API_KEY', 'MAIL_FROM']) {
     const site = await start(t, { env: { [name]: '' } })
-    for (const path of ['/', '/cloud.html']) assert.equal((await site.visitor().get(path)).status, 200)
-    for (const path of broken) {
-      const { status, text } = await site.visitor().get(path)
-      assert.equal(status, 503, `${name} ${path}`)
-      assert.match(text, /Please try again later/)
-      assert.doesNotMatch(text, /not open|APP_SECRET|RESEND/)
+    const who = site.visitor()
+    for (const path of ['/register', '/verify', '/reset', '/reset/code', ...(name === 'APP_SECRET' ? ['/login', '/account', '/admin'] : [])]) {
+      const { status, text } = await who.get(path)
+      assert.equal(status, 200, `${name} ${path}`)
+      assert.match(text, /<h1>Accounts are not open yet<\/h1>/)
+      assert.doesNotMatch(text, /<form|APP_SECRET|RESEND|MAIL_FROM|Something is wrong/)
     }
+    assert.equal((await who.post('/register', { email: 'visitor@example.com', password: PASSWORD })).status, 503)
+    assert.equal(site.mails.length, 0)
+    assert.equal(site.db.prepare('SELECT count(*) AS n FROM users').get().n, 0)
   }
-  const { broken } = await import('../config.js')
-  assert.equal(broken({ admins: [] }).length, 2)
-  assert.equal(broken({ secret: 'x', resend: 'y', admins: [] }).length, 0)
+  const { broken, readConfig } = await import('../config.js')
+  assert.equal(broken(readConfig({})).length, 3)
+  assert.equal(readConfig({}).open, false)
+  assert.equal(readConfig({ APP_SECRET: 'x'.repeat(32), RESEND_API_KEY: 'x', MAIL_FROM: 'x' }).open, true)
+})
+
+test('if only the mail stops working, people with an account can still log in, and admin stays shut for others', async (t) => {
+  const { hashPassword } = await import('../security.js')
+  const site = await start(t, { env: { RESEND_API_KEY: '' } })
+  const add = site.db.prepare('INSERT INTO users(id,email,password,created) VALUES(?,?,?,1)')
+  const hash = await hashPassword(PASSWORD)
+  for (const email of ['admin@example.com', 'visitor@example.com']) add.run(email, email, hash)
+  for (const [email, status] of [['admin@example.com', 200], ['visitor@example.com', 403]]) {
+    const me = site.visitor()
+    assert.equal((await me.get('/admin')).location, '/login?next=%2Fadmin')
+    const login = (await me.get('/login')).text
+    assert.match(login, /New accounts are not open yet/)
+    assert.doesNotMatch(login, /href="\/(register|reset)"/)
+    assert.equal((await me.post('/login', { email, password: PASSWORD })).location, '/cloud.html')
+    assert.equal((await me.get('/admin')).status, status)
+  }
 })

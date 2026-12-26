@@ -304,11 +304,12 @@ test('the menu has Cloud on every page, and shows what fits who is looking', asy
   await check(stranger, [...everywhere, '/login', '/register', '/reset'], ['Log in', 'Sign up'], ['Account settings', 'Admin'])
   await check(me, [...everywhere, '/account'], ['Account settings'], ['Log in', 'Sign up', 'Admin'])
   await check(admin, [...everywhere, '/account', '/admin'], ['Account settings', 'Admin'], ['Log in', 'Sign up'])
-  // The copy in the files says the same as the one from the server.
+  // The copy in the files says the same as the one from the server while accounts are not open.
+  const closed = (await start(t, { env: { RESEND_API_KEY: '' } })).visitor()
   const full = (href) => new URL(href, 'https://coldcase.lol/').href
   for (const name of PAGES) {
     const file = links(menuOf(readFileSync(join(ROOT, name || 'index.html'), 'utf8'))).map(([n, h]) => [n, full(h)])
-    assert.deepEqual(file, links(menuOf((await stranger.get(`/${name}`)).text)).map(([n, h]) => [n, full(h)]), name)
+    assert.deepEqual(file, links(menuOf((await closed.get(`/${name}`)).text)).map(([n, h]) => [n, full(h)]), name)
   }
 })
 
@@ -344,6 +345,28 @@ test('Cloud says plainly that it is not open, and accounts are never called clos
   }
 })
 
+test('while a setting is missing, no page says you can sign up, and with all of them every page does', async (t) => {
+  const paths = [...PAGES.map((name) => `/${name}`), '/register', '/reset', '/nothing-here']
+  const promise = /href="[^"]*\/(login|register|reset)"|can (already )?make (your|an) account|make your account|get your account ready|>\s*sign up\s*<|>\s*log in\s*</i
+  for (const name of ['APP_SECRET', 'RESEND_API_KEY', 'MAIL_FROM']) {
+    const who = (await start(t, { env: { [name]: '' } })).visitor()
+    for (const path of paths) {
+      const { text } = await who.get(path)
+      assert.doesNotMatch(text, promise, `${name} ${path}`)
+      assert.doesNotMatch(text, /accounts-(open|closed)/, path)
+      assert.equal(links(menuOf(text))[0][0], 'Cloud', path)
+    }
+    for (const path of ['/', '/cloud.html', '/wiki.html', '/terms.html', '/privacy.html', '/register']) assert.match(words((await who.get(path)).text), /accounts (on coldcase\.lol )?are not open yet/i, path)
+    const cloud = words((await who.get('/cloud.html')).text)
+    assert.match(cloud, /It isn't open yet, and nothing can be bought/)
+    assert.doesNotMatch(cloud, /[€$£]\s?\d|\b20\d\d\b|soon|waitlist|per month|early access/i)
+  }
+  const open = (await start(t)).visitor()
+  for (const path of paths) assert.match((await open.get(path)).text, promise, path)
+  // The plain files, as GitHub Pages shows them.
+  for (const name of PAGES) assert.doesNotMatch(readFileSync(join(ROOT, name || 'index.html'), 'utf8').replace(/<!--accounts-open[\s\S]*?-->/g, ''), promise, name)
+})
+
 test('every stylesheet and script has its version in its address', async (t) => {
   const site = await start(t)
   const [stranger, me] = [site.visitor(), await registered(site, NORMAL)]
@@ -376,7 +399,7 @@ test('nothing can be bought', async (t) => {
 test('emails escape what goes in, and problems never log an address', async (t) => {
   const logged = []
   t.mock.method(console, 'error', (...all) => logged.push(all.join(' ')))
-  const config = readConfig({ RESEND_API_KEY: 'test-key' })
+  const config = readConfig({ RESEND_API_KEY: 'test-key', MAIL_FROM: 'Coldcase <noreply@example.com>' })
   let sent
   await createMailer(config, async (url, options) => { sent = { url, ...options, body: JSON.parse(options.body) }; return new Response('to person@example.com', { status: 422 }) })('person@example.com', { subject: '<b>Hi</b>', lines: ['One'], code: '12345678' })
   assert.equal(sent.url, 'https://api.resend.com/emails')
@@ -388,8 +411,8 @@ test('emails escape what goes in, and problems never log an address', async (t) 
 
 test('settings: a short secret is refused, and missing ones are named without values', () => {
   assert.throws(() => readConfig({ APP_SECRET: 'short' }), /at least 32/)
-  assert.equal(missing(readConfig({})).length, 7)
-  assert.equal(missing(readConfig({ APP_SECRET: 'x'.repeat(32), RESEND_API_KEY: 'x', ADMIN_EMAILS: ADMIN, CONTACT_EMAIL: 'x', OPERATOR_NAME: 'x', HOSTING_PROVIDER: 'x', DISCORD_CLIENT_ID: 'x', DISCORD_CLIENT_SECRET: 'x' })).length, 0)
+  assert.equal(missing(readConfig({})).length, 8)
+  assert.equal(missing(readConfig({ APP_SECRET: 'x'.repeat(32), RESEND_API_KEY: 'x', MAIL_FROM: 'x', ADMIN_EMAILS: ADMIN, CONTACT_EMAIL: 'x', OPERATOR_NAME: 'x', HOSTING_PROVIDER: 'x', DISCORD_CLIENT_ID: 'x', DISCORD_CLIENT_SECRET: 'x' })).length, 0)
   const names = readFileSync(join(ROOT, '.env.example'), 'utf8').split('\n').filter((line) => line && !line.startsWith('#'))
   assert.ok(names.every((line) => /^[A-Z_]+=$/.test(line)), 'the example has names only')
   const used = [...readFileSync(new URL('../config.js', import.meta.url), 'utf8').matchAll(/env\.([A-Z_]+)/g)].map((m) => m[1])

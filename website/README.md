@@ -5,7 +5,8 @@ isn't part of the program people install.
 
 - The files in this folder are the public pages: plain HTML and CSS, with nothing to build
 - `server/` is a small Node server that sends them, and has the accounts, the admin page and the
-  groundwork for payments through Paddle. Everyone can make an account, the addresses in
+  groundwork for payments through Paddle. Once `APP_SECRET`, `RESEND_API_KEY` and `MAIL_FROM` are
+  set everyone can make an account; until then the pages say accounts are not open yet. The addresses in
   `ADMIN_EMAILS` are the admins, and nothing can be bought
 - [DEPLOY.md](DEPLOY.md) explains how to run it and which settings it needs
 

@@ -9,7 +9,7 @@ export function readConfig(env) {
     data: text(env.DATA_DIR) ?? '/data',
     base: base.origin, host: base.host, hostname: base.hostname, https: base.protocol === 'https:',
     secret: text(env.APP_SECRET), admins: list(env.ADMIN_EMAILS),
-    resend: text(env.RESEND_API_KEY), mailFrom: text(env.MAIL_FROM) ?? 'Coldcase <noreply@coldcase.lol>',
+    resend: text(env.RESEND_API_KEY), mailFrom: text(env.MAIL_FROM),
     discord: text(env.DISCORD_CLIENT_ID) && text(env.DISCORD_CLIENT_SECRET)
       ? { id: text(env.DISCORD_CLIENT_ID), secret: text(env.DISCORD_CLIENT_SECRET) } : undefined,
     contact: text(env.CONTACT_EMAIL), operator: text(env.OPERATOR_NAME), hosting: text(env.HOSTING_PROVIDER),
@@ -21,6 +21,8 @@ export function readConfig(env) {
   }
   if (config.secret && config.secret.length < 32) throw new Error('APP_SECRET is too short. Use at least 32 random characters.')
   if (config.proxies !== undefined && (!Number.isInteger(config.proxies) || config.proxies < 0)) throw new Error('PROXY_HOPS must be a number, such as 1.')
+  // Accounts need all of these. Until then every page says that they are not open yet.
+  config.open = broken(config).length === 0
   return config
 }
 
@@ -28,6 +30,7 @@ export function readConfig(env) {
 const NEEDED = [
   ['secret', 'APP_SECRET is not set, so nobody can sign up or log in'],
   ['resend', 'RESEND_API_KEY is not set, so nobody can sign up or reset a password'],
+  ['mailFrom', 'MAIL_FROM is not set, so nobody can sign up or reset a password'],
 ]
 const OPTIONAL = [
   ['admins', 'ADMIN_EMAILS is not set, so nobody can open the admin pages'],

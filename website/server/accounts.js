@@ -98,13 +98,13 @@ export const registerPage = (c, bad, status) => show(c, 'Sign up', 'New file', h
   <button class="button main">Sign up</button></form>
   <p class="fine">Already have an account? <a href="/login">Log in</a></p>`, { bad, status })
 
-export const loginPage = (c, bad, status) => show(c, 'Log in', 'Accounts', html`
+export const loginPage = (c, bad, status) => show(c, 'Log in', 'Accounts', html`${!c.config.open && html`<p>New accounts are not open yet. This page is only for people who already have one.</p>`}
   ${notice(c.query.get('done') === 'reset' && 'Your password is changed. Log in with the new one.')}
   <form method="post" action="/login${keepNext(c)}">${field('email', 'Email', EMAIL)}
   ${field('password', 'Password', 'type="password" autocomplete="current-password" maxlength="200"')}
   <button class="button main">Log in</button></form>
   <button class="button" data-passkey="login" hidden>Use a passkey</button><p class="notice bad" id="passkey-problem" role="alert" hidden></p>
-  <p class="fine"><a href="/reset">Forgot your password?</a> · New here? <a href="/register">Sign up</a></p>`, { bad, status, script: '/assets/passkeys.js' })
+  ${c.config.open && html`<p class="fine"><a href="/reset">Forgot your password?</a> · New here? <a href="/register">Sign up</a></p>`}`, { bad, status, script: '/assets/passkeys.js' })
 
 const codePage = (c, { title, action, text, extra, button = 'Continue', back }, bad, status) => show(c, title, 'Accounts', html`<p>${text}</p>
   <form method="post" action="${action}">${c.user && csrf(c)}${field('code', 'Code', `${CODE} autofocus`)}${extra}

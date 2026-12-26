@@ -27,14 +27,15 @@ const look = (page) => page.evaluate(() => {
 test('computers get the whole menu and phones the compact one, on every page', { skip }, async (t) => {
   const site = await start(t)
   const browser = await open(t)
-  const people = [[undefined, ['Log in', 'Sign up'], ['/login', '/register']], [await registered(site, NORMAL), ['Account'], ['/account']],
+  const closed = await start(t, { env: { RESEND_API_KEY: '' } })
+  const people = [[undefined, ['Log in', 'Sign up'], ['/login', '/register']], [undefined, [], ['/register'], closed], [await registered(site, NORMAL), ['Account'], ['/account']],
     [await registered(site, ADMIN), ['Admin', 'Account'], ['/account', '/admin']]]
-  await Promise.all(people.map(async ([who, own, more]) => {
+  await Promise.all(people.map(async ([who, own, more, { base } = site]) => {
     const context = await browser.newContext()
     if (who) await context.addCookies([{ name: 'session', value: who.cookies.get('session'), url: site.base }])
     const page = await context.newPage()
     for (const path of [...PAGES, ...more]) {
-      await page.goto(site.base + path)
+      await page.goto(base + path)
       for (const width of [841, 1024, 1280, 1440, 1920]) {
         await page.setViewportSize({ width, height: 800 })
         const { names, height, fits } = await look(page)
@@ -50,7 +51,7 @@ test('computers get the whole menu and phones the compact one, on every page', {
     }
     // By keyboard on a phone: open it, go in, and close it with Escape.
     await page.setViewportSize({ width: 390, height: 800 })
-    await page.goto(site.base)
+    await page.goto(base)
     await page.focus('header .near')
     await page.keyboard.press('Enter')
     await page.keyboard.press('Tab')

@@ -24,7 +24,7 @@ export async function start(t, { env = {}, ...options } = {}) {
   const port = env.PORT ? Number(env.PORT) : await freePort()
   const base = `http://localhost:${port}`
   const config = readConfig({ BASE_URL: base, PORT: String(port), DATA_DIR: folder, APP_SECRET: 'only-for-tests-'.repeat(3),
-    ADMIN_EMAILS: ADMIN, RESEND_API_KEY: 'pretend', ...env })
+    ADMIN_EMAILS: ADMIN, RESEND_API_KEY: 'pretend', MAIL_FROM: 'Coldcase <noreply@example.com>', ...env })
   const db = openDatabase(join(folder, 'coldcase.db'))
   const mails = []
   const app = createApp({ config, db, countryOf: (ip) => (ip.startsWith('203.') ? 'NL' : 'XX'), mail: async (to, message) => { return Boolean(mails.push({ to, ...message })) }, ...options })

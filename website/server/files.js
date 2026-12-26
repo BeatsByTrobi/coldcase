@@ -9,22 +9,25 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=
   '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp', '.mp4': 'video/mp4', '.woff2': 'font/woff2' }
 
 // The legal pages say who runs the site and how to reach them. Those come from the server's settings. The files hold
-// wording that is right without them, and <!--with-contact ... --> has what to say once there is an address.
-function fill(text, { contact, operator, hosting }) {
+// wording that is right without them, and <!--with-contact ... --> has what to say once there is an address. It works the
+// same for accounts: the files say they are not open yet, and <!--accounts-open ... --> is for when they are.
+function fill(text, { contact, operator, hosting, open }) {
   const put = (name, value) => { text = text.replace(new RegExp(`<!--${name}-->([\\s\\S]*?)<!--/${name}-->`, 'g'), (_, words) => value ?? words) }
   const mail = contact && `<a href="mailto:${escape(contact)}">${escape(contact)}</a>`
   text = text.replace(/<!--with-contact([\s\S]*?)-->/g, (_, words) => (mail ? words.trim().replaceAll('{contact}', () => mail) : ''))
   put('without-contact', mail && '')
+  text = text.replace(/<!--accounts-open([\s\S]*?)-->/g, (_, words) => (open ? words.trim() : ''))
+  put('accounts-closed', open ? '' : undefined)
   put('operator', operator && escape(operator))
   put('hosting', hosting && `a server at ${escape(hosting)}`)
   return text
 }
 
 // What depends on who is looking: the menu, the link in the footer, and a part of the Cloud page.
-export function personal(text, { user, admin, csrf, here } = {}) {
+export function personal(text, { user, admin, csrf, here, open } = {}) {
   const put = (name, value) => { text = text.replace(new RegExp(`<!--${name}-->([\\s\\S]*?)<!--/${name}-->`), (_, words) => value ?? words) }
-  put('nav', menu({ user, admin, csrf, here }))
-  put('login', loginLink(user))
+  put('nav', menu({ user, admin, csrf, here, open }))
+  put('login', loginLink(user, open))
   put('member', user && html`<section id="account">
 <h2>Your Cloud</h2>
 <p>You're logged in as ${user.email}. There is no dashboard here yet, because Cloud isn't open. Once it opens, you'll find yours on this page.</p>
@@ -56,7 +59,7 @@ export function loadFiles(folders, config) {
     const type = TYPES[extname(path)]
     let body = readFileSync(source)
     const text = isPage([path]) ? withVersions(fill(body.toString(), config), files, path) : undefined
-    if (text) body = Buffer.from(personal(text, { here: path }))
+    if (text) body = Buffer.from(personal(text, { here: path, open: config.open }))
     const small = /text|xml|javascript/.test(type) && { br: brotliCompressSync(body, { params: { [constants.BROTLI_PARAM_QUALITY]: 9 } }), gzip: gzipSync(body) }
     const hash = createHash('sha256').update(body).digest('base64url')
     files.set(path, { type, body, small, text, page: Boolean(text), etag: `"${hash.slice(0, 22)}"`, version: hash.slice(0, 8) })

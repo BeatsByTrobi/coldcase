@@ -3,8 +3,8 @@ import { escape } from './html.js'
 
 export function createMailer(config, fetch = globalThis.fetch) {
   return async function send(to, { subject, lines, code }) {
-    if (!config.resend) {
-      console.error('An email was not sent: RESEND_API_KEY is not set.')
+    if (!config.resend || !config.mailFrom) {
+      console.error('An email was not sent: RESEND_API_KEY or MAIL_FROM is not set.')
       return false
     }
     const spaced = code?.replace(/(\d{4})(\d{4})/, '$1 $2')
